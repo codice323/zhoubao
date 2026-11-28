@@ -8,15 +8,16 @@ import sys
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from attachment_schema import apply_product_corrections, read_sites
+
 out = Path(__file__).resolve().parent
 book = Path(sys.argv[1]) if len(sys.argv) > 1 else next(out.parent.glob("统一赛题*/附件.xlsx"))
 p = pd.read_excel(book, sheet_name="01-附件1产品库", header=1).set_index("产品编号").sort_index()
 p.columns = ["型号","机型","厂商","自由度","负载","速度","续航","误差","感知","泛化","IP","防爆",
              "单价","年运维","质保","TRL","产能"]
-s = pd.read_excel(book, sheet_name="02-附件2站点需求", header=1).set_index("站点编号").sort_index()
-# 原始表头 J–T 与内容错位；沿用问题一按实际内容确认的顺序。
-s.columns = ["场景","名称","区域","经度","纬度","面积","任务量","人力","风险","人工成本","时段","台数上限",
-             "最低负载","最低自由度","最低续航","最大误差","最低泛化","最低适配","接受机型"]
+p = apply_product_corrections(p)
+s = read_sites(book)
 matrix = pd.read_excel(book, sheet_name="03-附件3适配矩阵", header=1).set_index("站点编号")
 rules = pd.read_excel(book, sheet_name="04-附件3b危险约束", header=1).set_index("危险等级")
 assert list(p.index) == [f"R{i:03}" for i in range(1,49)]
@@ -40,7 +41,7 @@ eligible = pd.DataFrame(index=s.index, columns=p.index, dtype=bool)
 for sid, site in s.iterrows():
     risk = site["风险"]
     eligible.loc[sid] = (
-        p["机型"].isin(site["接受机型"].split(";")) & (p["负载"] >= site["最低负载"])
+        p["机型"].isin(site["接受机型"].split(";"))
         & (p["自由度"] >= site["最低自由度"]) & (p["续航"] >= site["最低续航"])
         & (p["误差"] <= site["最大误差"]) & (p["泛化"] >= site["最低泛化"])
         & (matrix.loc[sid] >= site["最低适配"]) & hardware.loc[risk]
@@ -192,12 +193,12 @@ td,th{{padding:5px 10px;border-bottom:1px solid #dee6e5;white-space:nowrap;text-
 <p>基准首选为 <b>{first}（{short.iloc[0]['型号']}）</b>，综合得分 {short.iloc[0]['总分']:.2f}，通过 {short.iloc[0]['通过站数']} 个站点的可核验门槛。前 15 名中共有 {short['通过站数'].gt(0).sum()} 款有可匹配站点，合计可选站点 {short_pass.sum()}/36。单站有机型可选表示有进一步核算台数与成本的价值。</p>
 <h2>综合排序前 15 名</h2><p>总分满分 100。入围频率和最好、最差名次均来自下文的 10,000 组联合扰动。通过站数为零的型号保留其综合排名，在本批站点只能列作储备。</p>
 {table(short[report_cols])}
-<p>前两名为 {first} 和 {second}，组合权重下总分相差 {short.iloc[0]['总分']-short.iloc[1]['总分']:.3f} 分。应急救援由短名单中的 R045、R044 提供选择，两者均为有防爆认证的履带机型。</p>
+<p>前两名为 {first} 和 {second}，组合权重下总分相差 {short.iloc[0]['总分']-short.iloc[1]['总分']:.3f} 分。站点匹配结果见下表；通过单站全部可核验门槛的型号仍需接受逐站采购与资金约束检验。</p>
 <h2>指标和权重</h2><div class="method">{table(weights_table)}</div>
 <p>先将五个一级维度都转换到 0—100 分。连续指标采用极差正向化：效益指标为 100(x−min)/(max−min)，成本指标为 100(max−x)/(max−min)。政策偏好权重为（30%、20%、25%、15%、10%），体现性能与多场景适配优先。客观部分采用 CRITIC 法：令第 j 个维度的信息量 Cⱼ＝σⱼΣₖ(1−rⱼₖ)，其中 σⱼ 表示区分度，1−rⱼₖ 表示与其他维度的冲突性，再归一化得到客观权重。最终组合权重取政策权重和 CRITIC 权重各 50%，总分为五个维度分数的加权和。</p>
 {table(weight_compare)}
 <p>组合方案在保留政策目标的同时，让样本中区分度高、与其他维度重复较少的指标获得更大权重。相较仅用政策权重，组合权重的前 15 名保留 {len(policy_top & base_set)} 款；进入名单的是 {ids(sorted(base_set-policy_top))}，退出名单的是 {ids(sorted(policy_top-base_set))}。排序使用未展示的小数，同分时按产品编号升序。</p>
-<p>产品对本站的机型类别、负载、自由度、续航、定位误差、泛化、适配分阈值、IP、明确的防爆及 TRL 门槛全部满足，才计为通过。适配矩阵的 −1 直接排除。矩阵连续分仅用于达标判断，以减少与其他维度的重复计分。七类场景等权，使任务量较少的高危场景也有独立权重。安全分仅描述库内有据可查的防护与防爆能力；功能安全等级、证书有效性和 R4 站点是否涉及可燃气体仍需部署前核验。</p>
+<p>产品对本站的机型类别、自由度、续航、定位误差、泛化、适配分阈值、IP、明确的防爆及 TRL 门槛全部满足，才计为技术通过。适配阈值按原值乘以 50 后与附件 3 比较，矩阵的 −1 直接排除。最低负载是部署组合约束，不宜在产品综合排名阶段误写成单机门槛；问题三、四通过 ΣⱼLⱼxᵢⱼ≥Lᵢmin 对采购组合正式核验。七类场景等权。</p>
 <h2>短名单能服务哪些场景</h2>{table(coverage)}
 <p>全库中有 {eligible.any().sum()} 款至少通过一个站点。前 15 的零匹配型号为 {ids(short.index[short['通过站数'].eq(0)])}。全库也无合格产品的站点为 {ids(s.index[~all_pass])}。使用短名单后额外失去可选产品的站点为 {ids(s.index[all_pass & ~short_pass])}。</p>
 <p>有部署可能、但位于前 15 之外的型号为 {ids(excluded.index)}。后续计算采购方案时可将这些产品一并纳入比价；其逐站匹配关系见全量评分表和 CSV。</p>
@@ -208,7 +209,7 @@ td,th{{padding:5px 10px;border-bottom:1px solid #dee6e5;white-space:nowrap;text-
 {table(changed_corners.set_index('性能')) if changes else '<p>所有端点组合均保留原名单。</p>'}
 <details open><summary>全部 48 款的综合排序与分项得分</summary>{table(result[['名次','型号','机型','性能','经济','适配','安全','成熟度','总分','通过站数','入围频率%']])}</details>
 <details><summary>逐型号查看通过的站点</summary>{table(result[['名次','通过站数','通过场景数','通过站点']])}</details>
-<p><small>来源为赛题附件工作表 01 至 04（产品、站点、矩阵与危险约束）。站点表 J–T 按实际数据顺序对齐。数据处理与计算由 OpenAI Codex（GPT-6 系列，2026-11-27，具体版本发布日期未提供）辅助完成。随附脚本可重算本页各表。</small></p></main></html>"""
+<p><small>来源为赛题最新版附件工作表 01 至 04。额定负载最大值按出题方说明由 74.7 kg 更正为 200 kg；适配阈值按原值乘以 50。数据处理与计算由 OpenAI Codex（GPT-6 系列，2026-11-28，具体版本发布日期未提供）辅助完成。</small></p></main></html>"""
 (out/"问题二分析.html").write_text(html,encoding="utf-8")
 print(short[report_cols].to_string(), changed_corners.to_string(index=False), coverage.to_string(), sep="\n")
 print("首位频率",winners,"平均保留",retained.mean(),"样本范围",retained.min(),retained.max(),"端点范围",min(corner_keep),max(corner_keep))

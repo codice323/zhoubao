@@ -6,9 +6,9 @@ h1{font-size:32px;line-height:1.3}h2{margin:35px 0 12px;border-bottom:2px solid 
 td,th{padding:5px 9px;border-bottom:1px solid #d6e2e1;text-align:right}thead{background:#e8f1f0}tbody th{text-align:left}
 summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.note{border-left:4px solid #a05f28;padding:4px 16px;background:#fcf6ed}
 </style><main><h1>问题三｜机器人采购与站点分配</h1>
-<p><b>推荐最高覆盖方案。</b>按 12 小时班次分界，购置 41 台、部署 34 站。落实下表换电配套后，预计日均完成 2,417 单（97.97%）。按已有报价，首年财政支出 3,252.29 万元，六年成本现值为 4,016.08 万元；增配换电的未报价费用须另计。</p>
-<p class="note">附件将 85% 标为软约束。本文先计算每类场景的物理可达率 ρₖmax，再把有效考核线统一定义为 min(85%, ρₖmax)。政务接待因 S030 无合格机型，ρₖmax＝115/143＝80.42%，故有效考核线为 80.42%；其余场景仍执行 85%。如果项目方把七类场景的 85% 全部改为不可放宽的硬验收线，则原始候选库无可行解。</p>
-<h2>三套采购方案</h2><div class="scroll"><table class="dataframe">
+<p><b>推荐折中方案。</b>购置 60 台、部署 20 站，预计日均完成 1,539.0 单（62.38%）。首年财政支出 2,686.67 万元，六年成本现值 3,311.76 万元；换电未报价费用另计。</p>
+<p class="note">方案不是预设覆盖档位。NSGA-II同时优化任务覆盖、替代人力、高危覆盖、六年成本和七类场景覆盖率差异，形成非支配解集；推荐方案取五个归一化目标到理想点等权距离最小的解。</p>
+<h2>代表性采购方案</h2><div class="scroll"><table border="0" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th></th>
@@ -41,60 +41,59 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
   </thead>
   <tbody>
     <tr>
-      <th>成本优先</th>
-      <td>34</td>
-      <td>32</td>
-      <td>32</td>
-      <td>2,221.40</td>
-      <td>90.04</td>
-      <td>91.91</td>
-      <td>5.30</td>
-      <td>216.71</td>
-      <td>87.64</td>
-      <td>2,797.34</td>
-      <td>3,450.95</td>
+      <th>成本效率型</th>
+      <td>47</td>
+      <td>19</td>
+      <td>21</td>
+      <td>1,554.60</td>
+      <td>63.02</td>
+      <td>63.02</td>
+      <td>37.04</td>
+      <td>142.14</td>
+      <td>91.01</td>
+      <td>2,289.29</td>
+      <td>2,855.17</td>
     </tr>
     <tr>
-      <th>均衡覆盖</th>
-      <td>37</td>
-      <td>33</td>
-      <td>33</td>
-      <td>2,343.80</td>
-      <td>95.01</td>
-      <td>96.97</td>
-      <td>4.52</td>
-      <td>222.83</td>
-      <td>87.64</td>
-      <td>3,000.16</td>
-      <td>3,700.87</td>
+      <th>推荐折中型</th>
+      <td>60</td>
+      <td>20</td>
+      <td>25</td>
+      <td>1,539.00</td>
+      <td>62.38</td>
+      <td>62.38</td>
+      <td>13.23</td>
+      <td>140.81</td>
+      <td>67.42</td>
+      <td>2,686.67</td>
+      <td>3,311.76</td>
     </tr>
     <tr>
-      <th>最高覆盖</th>
-      <td>41</td>
-      <td>34</td>
-      <td>34</td>
-      <td>2,417.00</td>
-      <td>97.97</td>
+      <th>覆盖优先型</th>
+      <td>78</td>
+      <td>28</td>
+      <td>33</td>
+      <td>2,162.80</td>
+      <td>87.67</td>
+      <td>87.67</td>
+      <td>18.69</td>
+      <td>200.52</td>
       <td>100.00</td>
-      <td>0.00</td>
-      <td>232.00</td>
-      <td>87.64</td>
-      <td>3,252.29</td>
-      <td>4,016.08</td>
+      <td>3,999.35</td>
+      <td>5,017.96</td>
     </tr>
   </tbody>
 </table></div>
-<p>三个方案分别要求全市覆盖至少 90%、95%、或达到物理可行上界。各场景均执行统一的可达覆盖率约束 qₖ/dₖ≥min(85%,ρₖmax)，并把 R4/R5 覆盖量固定在其可达上界；在相应服务水平下最小化六年成本。物理上界完成率表示实际覆盖量占全部可达任务量的比例；场景可达完成率标准差以各场景“实际覆盖/物理上界”为样本计算，越小表示场景间越均衡。人力按本站覆盖比例折算为全职当量。高危站总计 178 单/日，可服务其中 156 单/日。</p>
-<p>最高覆盖方案比均衡覆盖方案多 4 台，首年多支出 252.13 万元，六年成本现值增加 315.21 万元，日均多覆盖 73.2 单。均衡方案尚未部署的可服务站点为 S026。设备型号限于第二问已核验可用的候选，选型时保留前 15 名以外的合格机型比价。</p>
-<h2>买哪些型号，放在哪些站点</h2><div class="scroll"><table class="dataframe">
+<p>成本效率型取Pareto前沿中覆盖不低于前沿中位数后“覆盖量/寿命成本”最高的解；推荐折中型取中性偏好理想点；覆盖优先型在全部预算与高危优先约束下达到最大覆盖。三者均由模型结果产生，没有预设90%、95%或100%覆盖率。</p>
+<h2>买哪些型号，放在哪些站点</h2><div class="scroll"><table border="0" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th></th>
       <th></th>
       <th>方案</th>
-      <th>成本优先</th>
-      <th>均衡覆盖</th>
-      <th>最高覆盖</th>
+      <th>成本效率型</th>
+      <th>推荐折中型</th>
+      <th>覆盖优先型</th>
     </tr>
     <tr>
       <th>产品编号</th>
@@ -110,62 +109,134 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <th>R014</th>
       <th>WA-102</th>
       <th>轮式双臂</th>
-      <td>22</td>
-      <td>25</td>
-      <td>32</td>
+      <td>8</td>
+      <td>15</td>
+      <td>21</td>
+    </tr>
+    <tr>
+      <th>R015</th>
+      <th>WA-103</th>
+      <th>轮式双臂</th>
+      <td>0</td>
+      <td>0</td>
+      <td>3</td>
     </tr>
     <tr>
       <th>R016</th>
       <th>WA-104</th>
       <th>轮式双臂</th>
-      <td>2</td>
-      <td>2</td>
-      <td>2</td>
+      <td>0</td>
+      <td>0</td>
+      <td>5</td>
     </tr>
     <tr>
       <th>R019</th>
       <th>WA-107</th>
       <th>轮式双臂</th>
-      <td>4</td>
-      <td>4</td>
-      <td>1</td>
+      <td>5</td>
+      <td>3</td>
+      <td>5</td>
     </tr>
     <tr>
       <th>R021</th>
       <th>WA-109</th>
       <th>轮式双臂</th>
+      <td>3</td>
+      <td>0</td>
+      <td>3</td>
+    </tr>
+    <tr>
+      <th>R027</th>
+      <th>QD-101</th>
+      <th>四足</th>
+      <td>2</td>
+      <td>2</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>R028</th>
+      <th>QD-102</th>
+      <th>四足</th>
+      <td>5</td>
+      <td>5</td>
+      <td>5</td>
+    </tr>
+    <tr>
+      <th>R029</th>
+      <th>QD-103</th>
+      <th>四足</th>
+      <td>4</td>
+      <td>3</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>R030</th>
+      <th>QD-104</th>
+      <th>四足</th>
+      <td>2</td>
+      <td>4</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>R032</th>
+      <th>QD-106</th>
+      <th>四足</th>
+      <td>3</td>
+      <td>0</td>
+      <td>6</td>
+    </tr>
+    <tr>
+      <th>R034</th>
+      <th>QD-108</th>
+      <th>四足</th>
+      <td>0</td>
+      <td>0</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>R035</th>
+      <th>QD-109</th>
+      <th>四足</th>
+      <td>4</td>
+      <td>4</td>
+      <td>4</td>
+    </tr>
+    <tr>
+      <th>R039</th>
+      <th>WS-101</th>
+      <th>轮式单臂</th>
+      <td>9</td>
+      <td>23</td>
+      <td>17</td>
+    </tr>
+    <tr>
+      <th>R044</th>
+      <th>LD-101</th>
+      <th>履带特种</th>
+      <td>2</td>
       <td>1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>2</td>
     </tr>
     <tr>
       <th>R045</th>
       <th>LD-102</th>
       <th>履带特种</th>
+      <td>0</td>
+      <td>0</td>
       <td>1</td>
-      <td>1</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <th>R046</th>
-      <th>LD-103</th>
-      <th>履带特种</th>
-      <td>4</td>
-      <td>4</td>
-      <td>4</td>
     </tr>
   </tbody>
 </table></div>
-<p>各场景覆盖率按站点实际完成单量汇总。物理上界由本站台数上限、合格机型和班次共同决定；有效考核线取 85% 与物理上界的较小者。最后一列单位为单/日，表示在当前候选库下距 85% 的结构性不可达缺口。</p><div class="scroll"><table class="dataframe">
+<p>各场景覆盖率按站点实际完成单量汇总。物理上界由本站台数上限、合格机型和班次共同决定；有效考核线取 85% 与物理上界的较小者。最后一列单位为单/日，表示在当前候选库下距 85% 的结构性不可达缺口。</p><div class="scroll"><table border="0" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>方案</th>
       <th>总任务量</th>
       <th>物理上界%</th>
       <th>有效考核线%</th>
-      <th>成本优先</th>
-      <th>均衡覆盖</th>
-      <th>最高覆盖</th>
+      <th>成本效率型</th>
+      <th>推荐折中型</th>
+      <th>覆盖优先型</th>
       <th>距85%不可达缺口</th>
     </tr>
     <tr>
@@ -183,11 +254,11 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
     <tr>
       <th>工业巡检</th>
       <td>259.00</td>
-      <td>91.51</td>
+      <td>100.00</td>
       <td>85.00</td>
-      <td>91.51</td>
-      <td>91.51</td>
-      <td>91.51</td>
+      <td>82.24</td>
+      <td>66.02</td>
+      <td>82.24</td>
       <td>0.00</td>
     </tr>
     <tr>
@@ -195,8 +266,8 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>1,066.00</td>
       <td>100.00</td>
       <td>85.00</td>
-      <td>88.18</td>
-      <td>97.99</td>
+      <td>88.74</td>
+      <td>74.67</td>
       <td>100.00</td>
       <td>0.00</td>
     </tr>
@@ -205,9 +276,9 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>423.00</td>
       <td>100.00</td>
       <td>85.00</td>
-      <td>96.03</td>
-      <td>96.03</td>
-      <td>100.00</td>
+      <td>33.81</td>
+      <td>40.19</td>
+      <td>87.00</td>
       <td>0.00</td>
     </tr>
     <tr>
@@ -215,28 +286,28 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>264.00</td>
       <td>100.00</td>
       <td>85.00</td>
-      <td>86.74</td>
-      <td>86.74</td>
-      <td>100.00</td>
+      <td>0.00</td>
+      <td>50.00</td>
+      <td>50.00</td>
       <td>0.00</td>
     </tr>
     <tr>
       <th>政务接待</th>
       <td>143.00</td>
-      <td>80.42</td>
-      <td>80.42</td>
-      <td>80.42</td>
-      <td>80.42</td>
-      <td>80.42</td>
-      <td>6.55</td>
+      <td>100.00</td>
+      <td>85.00</td>
+      <td>0.00</td>
+      <td>48.95</td>
+      <td>58.04</td>
+      <td>0.00</td>
     </tr>
     <tr>
       <th>应急救援</th>
       <td>76.00</td>
       <td>100.00</td>
       <td>85.00</td>
-      <td>100.00</td>
-      <td>100.00</td>
+      <td>78.95</td>
+      <td>78.95</td>
       <td>100.00</td>
       <td>0.00</td>
     </tr>
@@ -245,14 +316,14 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>236.00</td>
       <td>100.00</td>
       <td>85.00</td>
-      <td>92.46</td>
-      <td>100.00</td>
-      <td>100.00</td>
+      <td>81.61</td>
+      <td>59.32</td>
+      <td>95.25</td>
       <td>0.00</td>
     </tr>
   </tbody>
 </table></div>
-<details open><summary>推荐方案 · 全部 36 个站点</summary><div class="scroll"><table class="dataframe">
+<details open><summary>推荐方案 · 全部 36 个站点</summary><div class="scroll"><table border="0" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th></th>
@@ -291,12 +362,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R3</td>
       <td>2</td>
       <td>32</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R028×2</td>
+      <td>2</td>
       <td>1</td>
       <td>32.00</td>
       <td>0.00</td>
-      <td>76.96</td>
+      <td>72.66</td>
     </tr>
     <tr>
       <th>S002</th>
@@ -305,12 +376,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R3</td>
       <td>1</td>
       <td>26</td>
-      <td>R016×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>26.00</td>
       <td>0.00</td>
-      <td>62.48</td>
     </tr>
     <tr>
       <th>S003</th>
@@ -319,12 +390,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R4</td>
       <td>2</td>
       <td>38</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R027×2</td>
+      <td>2</td>
       <td>1</td>
       <td>38.00</td>
       <td>0.00</td>
-      <td>76.96</td>
+      <td>79.26</td>
     </tr>
     <tr>
       <th>S004</th>
@@ -333,12 +404,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R4</td>
       <td>2</td>
       <td>42</td>
-      <td>R046×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>42.00</td>
       <td>0.00</td>
-      <td>118.46</td>
     </tr>
     <tr>
       <th>S005</th>
@@ -347,12 +418,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>2</td>
       <td>20</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>20.00</td>
       <td>0.00</td>
-      <td>76.96</td>
     </tr>
     <tr>
       <th>S006</th>
@@ -361,12 +432,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R3</td>
       <td>2</td>
       <td>34</td>
-      <td>R021×1</td>
-      <td>1</td>
+      <td>R030×2</td>
+      <td>2</td>
       <td>1</td>
       <td>34.00</td>
       <td>0.00</td>
-      <td>64.75</td>
+      <td>62.10</td>
     </tr>
     <tr>
       <th>S007</th>
@@ -375,12 +446,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R3</td>
       <td>1</td>
       <td>45</td>
-      <td>R016×1</td>
-      <td>1</td>
+      <td>R028×2</td>
+      <td>2</td>
       <td>1</td>
       <td>45.00</td>
       <td>0.00</td>
-      <td>62.48</td>
+      <td>72.60</td>
     </tr>
     <tr>
       <th>S008</th>
@@ -389,12 +460,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R4</td>
       <td>2</td>
       <td>22</td>
-      <td>—</td>
-      <td>0</td>
-      <td>0</td>
-      <td>0.00</td>
+      <td>R035×2</td>
+      <td>2</td>
+      <td>1</td>
       <td>22.00</td>
       <td>0.00</td>
+      <td>63.50</td>
     </tr>
     <tr>
       <th>S009</th>
@@ -403,12 +474,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R1</td>
       <td>2</td>
       <td>180</td>
-      <td>R014×2</td>
-      <td>2</td>
+      <td>R019×3</td>
+      <td>3</td>
       <td>1</td>
       <td>180.00</td>
       <td>0.00</td>
-      <td>139.92</td>
+      <td>216.53</td>
     </tr>
     <tr>
       <th>S010</th>
@@ -417,12 +488,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R1</td>
       <td>2</td>
       <td>220</td>
-      <td>R014×2</td>
-      <td>2</td>
-      <td>1</td>
+      <td>R039×9</td>
+      <td>9</td>
+      <td>3</td>
       <td>220.00</td>
       <td>0.00</td>
-      <td>139.92</td>
+      <td>265.67</td>
     </tr>
     <tr>
       <th>S011</th>
@@ -431,12 +502,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R1</td>
       <td>2</td>
       <td>160</td>
-      <td>R014×2</td>
-      <td>2</td>
+      <td>R014×3</td>
+      <td>3</td>
       <td>1</td>
       <td>160.00</td>
       <td>0.00</td>
-      <td>139.92</td>
+      <td>202.88</td>
     </tr>
     <tr>
       <th>S012</th>
@@ -445,12 +516,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>2</td>
       <td>120</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>120.00</td>
       <td>0.00</td>
-      <td>76.96</td>
     </tr>
     <tr>
       <th>S013</th>
@@ -459,12 +530,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>2</td>
       <td>140</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R014×3</td>
+      <td>3</td>
       <td>1</td>
       <td>140.00</td>
       <td>0.00</td>
-      <td>76.96</td>
+      <td>202.88</td>
     </tr>
     <tr>
       <th>S014</th>
@@ -487,12 +558,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R1</td>
       <td>2</td>
       <td>150</td>
-      <td>R019×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>150.00</td>
       <td>0.00</td>
-      <td>81.51</td>
     </tr>
     <tr>
       <th>S016</th>
@@ -501,12 +572,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>2</td>
       <td>85</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>85.00</td>
       <td>0.00</td>
-      <td>76.96</td>
     </tr>
     <tr>
       <th>S017</th>
@@ -515,12 +586,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>2</td>
       <td>62</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>62.00</td>
       <td>0.00</td>
-      <td>76.96</td>
     </tr>
     <tr>
       <th>S018</th>
@@ -529,12 +600,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>2</td>
       <td>48</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>48.00</td>
       <td>0.00</td>
-      <td>76.96</td>
     </tr>
     <tr>
       <th>S019</th>
@@ -543,12 +614,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>1</td>
       <td>95</td>
-      <td>R014×2</td>
+      <td>R030×2</td>
       <td>2</td>
       <td>1</td>
-      <td>95.00</td>
-      <td>0.00</td>
-      <td>139.86</td>
+      <td>92.00</td>
+      <td>3.00</td>
+      <td>62.04</td>
     </tr>
     <tr>
       <th>S020</th>
@@ -557,12 +628,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R1</td>
       <td>2</td>
       <td>78</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>R039×6</td>
+      <td>6</td>
+      <td>2</td>
       <td>78.00</td>
       <td>0.00</td>
-      <td>76.96</td>
+      <td>179.78</td>
     </tr>
     <tr>
       <th>S021</th>
@@ -571,12 +642,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>2</td>
       <td>55</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>55.00</td>
       <td>0.00</td>
-      <td>76.96</td>
     </tr>
     <tr>
       <th>S022</th>
@@ -585,12 +656,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>1</td>
       <td>70</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>R039×8</td>
+      <td>8</td>
+      <td>3</td>
       <td>70.00</td>
       <td>0.00</td>
-      <td>76.93</td>
+      <td>238.80</td>
     </tr>
     <tr>
       <th>S023</th>
@@ -599,12 +670,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>2</td>
       <td>62</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R014×3</td>
+      <td>3</td>
       <td>1</td>
       <td>62.00</td>
       <td>0.00</td>
-      <td>76.96</td>
+      <td>202.88</td>
     </tr>
     <tr>
       <th>S024</th>
@@ -613,12 +684,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R3</td>
       <td>2</td>
       <td>45</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>45.00</td>
       <td>0.00</td>
-      <td>76.96</td>
     </tr>
     <tr>
       <th>S025</th>
@@ -627,12 +698,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>1</td>
       <td>52</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>52.00</td>
       <td>0.00</td>
-      <td>76.93</td>
     </tr>
     <tr>
       <th>S026</th>
@@ -641,12 +712,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R3</td>
       <td>2</td>
       <td>35</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>35.00</td>
       <td>0.00</td>
-      <td>76.96</td>
     </tr>
     <tr>
       <th>S027</th>
@@ -655,12 +726,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R1</td>
       <td>1</td>
       <td>45</td>
-      <td>R014×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>45.00</td>
       <td>0.00</td>
-      <td>76.93</td>
     </tr>
     <tr>
       <th>S028</th>
@@ -669,12 +740,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R1</td>
       <td>1</td>
       <td>38</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R014×2</td>
+      <td>2</td>
       <td>1</td>
       <td>38.00</td>
       <td>0.00</td>
-      <td>76.93</td>
+      <td>139.86</td>
     </tr>
     <tr>
       <th>S029</th>
@@ -683,12 +754,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R2</td>
       <td>2</td>
       <td>32</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R014×2</td>
+      <td>2</td>
       <td>1</td>
       <td>32.00</td>
       <td>0.00</td>
-      <td>76.96</td>
+      <td>139.92</td>
     </tr>
     <tr>
       <th>S030</th>
@@ -711,12 +782,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R5</td>
       <td>2</td>
       <td>16</td>
-      <td>R046×1</td>
-      <td>1</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>16.00</td>
       <td>0.00</td>
-      <td>118.46</td>
     </tr>
     <tr>
       <th>S032</th>
@@ -725,12 +796,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R5</td>
       <td>2</td>
       <td>20</td>
-      <td>R046×1</td>
+      <td>R044×1</td>
       <td>1</td>
       <td>1</td>
       <td>20.00</td>
       <td>0.00</td>
-      <td>118.46</td>
+      <td>151.71</td>
     </tr>
     <tr>
       <th>S033</th>
@@ -739,12 +810,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R4</td>
       <td>2</td>
       <td>22</td>
-      <td>R046×1</td>
-      <td>1</td>
+      <td>R035×2</td>
+      <td>2</td>
       <td>1</td>
       <td>22.00</td>
       <td>0.00</td>
-      <td>118.46</td>
+      <td>63.50</td>
     </tr>
     <tr>
       <th>S034</th>
@@ -753,12 +824,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R4</td>
       <td>2</td>
       <td>18</td>
-      <td>R045×1</td>
+      <td>R028×1</td>
       <td>1</td>
       <td>1</td>
       <td>18.00</td>
       <td>0.00</td>
-      <td>142.86</td>
+      <td>43.33</td>
     </tr>
     <tr>
       <th>S035</th>
@@ -767,12 +838,12 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R1</td>
       <td>1</td>
       <td>140</td>
-      <td>R014×2</td>
-      <td>2</td>
+      <td>R029×3</td>
+      <td>3</td>
       <td>1</td>
       <td>140.00</td>
       <td>0.00</td>
-      <td>139.86</td>
+      <td>86.90</td>
     </tr>
     <tr>
       <th>S036</th>
@@ -781,16 +852,16 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>R1</td>
       <td>1</td>
       <td>96</td>
-      <td>R014×2</td>
-      <td>2</td>
-      <td>1</td>
+      <td>—</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0.00</td>
       <td>96.00</td>
       <td>0.00</td>
-      <td>139.86</td>
     </tr>
   </tbody>
 </table></div></details>
-<h3>推荐方案换电清单</h3><div class="scroll"><table class="dataframe">
+<h3>推荐方案换电清单</h3><div class="scroll"><table border="0" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th></th>
@@ -826,9 +897,9 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>24小时</td>
       <td>24.00</td>
       <td>12.00</td>
-      <td>R014：11h</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R028：4.6h</td>
+      <td>R028×2</td>
+      <td>2</td>
     </tr>
     <tr>
       <th>S003</th>
@@ -838,33 +909,45 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>24小时</td>
       <td>24.00</td>
       <td>12.00</td>
-      <td>R014：11h</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R027：4.8h</td>
+      <td>R027×2</td>
+      <td>2</td>
     </tr>
     <tr>
-      <th>S004</th>
+      <th>S006</th>
       <td>工业巡检</td>
-      <td>经开区化工园区装置区巡检站</td>
+      <td>空港新城航空物流仓巡检站</td>
+      <td>R3</td>
+      <td>06:00-22:00</td>
+      <td>16.00</td>
+      <td>8.00</td>
+      <td>R030：3.9h</td>
+      <td>R030×2</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>S007</th>
+      <td>工业巡检</td>
+      <td>临港新区光伏电站方阵巡检站</td>
+      <td>R3</td>
+      <td>06:00-18:00</td>
+      <td>12.00</td>
+      <td>6.00</td>
+      <td>R028：4.6h</td>
+      <td>R028×2</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>S008</th>
+      <td>工业巡检</td>
+      <td>经开区污水处理厂巡检站</td>
       <td>R4</td>
       <td>24小时</td>
       <td>24.00</td>
       <td>12.00</td>
-      <td>R046：6.5h</td>
-      <td>R046×1</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <th>S005</th>
-      <td>工业巡检</td>
-      <td>高新区数据中心机房巡检站</td>
-      <td>R2</td>
-      <td>24小时</td>
-      <td>24.00</td>
-      <td>12.00</td>
-      <td>R014：11h</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R035：4h</td>
+      <td>R035×2</td>
+      <td>2</td>
     </tr>
     <tr>
       <th>S013</th>
@@ -875,8 +958,20 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>24.00</td>
       <td>12.00</td>
       <td>R014：11h</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R014×3</td>
+      <td>3</td>
+    </tr>
+    <tr>
+      <th>S019</th>
+      <td>养老陪护</td>
+      <td>科教园区养老公寓夜间巡查站</td>
+      <td>R2</td>
+      <td>22:00-07:00</td>
+      <td>9.00</td>
+      <td>4.50</td>
+      <td>R030：3.9h</td>
+      <td>R030×2</td>
+      <td>2</td>
     </tr>
     <tr>
       <th>S023</th>
@@ -887,32 +982,8 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>24.00</td>
       <td>12.00</td>
       <td>R014：11h</td>
-      <td>R014×1</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <th>S024</th>
-      <td>医疗辅助</td>
-      <td>高新区医学检验中心样本转运站</td>
-      <td>R3</td>
-      <td>24小时</td>
-      <td>24.00</td>
-      <td>12.00</td>
-      <td>R014：11h</td>
-      <td>R014×1</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <th>S026</th>
-      <td>医疗辅助</td>
-      <td>空港新城急救中心分诊辅助站</td>
-      <td>R3</td>
-      <td>24小时</td>
-      <td>24.00</td>
-      <td>12.00</td>
-      <td>R014：11h</td>
-      <td>R014×1</td>
-      <td>1</td>
+      <td>R014×3</td>
+      <td>3</td>
     </tr>
     <tr>
       <th>S029</th>
@@ -923,20 +994,8 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>24.00</td>
       <td>12.00</td>
       <td>R014：11h</td>
-      <td>R014×1</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <th>S031</th>
-      <td>应急救援</td>
-      <td>经开区危化品泄漏处置救援站</td>
-      <td>R5</td>
-      <td>24小时</td>
-      <td>24.00</td>
-      <td>12.00</td>
-      <td>R046：6.5h</td>
-      <td>R046×1</td>
-      <td>1</td>
+      <td>R014×2</td>
+      <td>2</td>
     </tr>
     <tr>
       <th>S032</th>
@@ -946,8 +1005,8 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>24小时</td>
       <td>24.00</td>
       <td>12.00</td>
-      <td>R046：6.5h</td>
-      <td>R046×1</td>
+      <td>R044：7.6h</td>
+      <td>R044×1</td>
       <td>1</td>
     </tr>
     <tr>
@@ -958,9 +1017,9 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>24小时</td>
       <td>24.00</td>
       <td>12.00</td>
-      <td>R046：6.5h</td>
-      <td>R046×1</td>
-      <td>1</td>
+      <td>R035：4h</td>
+      <td>R035×2</td>
+      <td>2</td>
     </tr>
     <tr>
       <th>S034</th>
@@ -970,196 +1029,298 @@ summary{cursor:pointer;font-weight:650}small{color:#52656c}code{font-size:15px}.
       <td>24小时</td>
       <td>24.00</td>
       <td>12.00</td>
-      <td>R045：7.6h</td>
-      <td>R045×1</td>
+      <td>R028：4.6h</td>
+      <td>R028×1</td>
       <td>1</td>
+    </tr>
+    <tr>
+      <th>S035</th>
+      <td>科普教育</td>
+      <td>科教园区科技馆互动展教站</td>
+      <td>R1</td>
+      <td>09:00-17:00</td>
+      <td>8.00</td>
+      <td>4.00</td>
+      <td>R029：3.9h</td>
+      <td>R029×3</td>
+      <td>3</td>
     </tr>
   </tbody>
 </table></div>
-<p>按附件字段字典，双班站需配备换电或快充；当单台续航严格短于本站服务时长的一半时，标记为需增配换电。跨午夜按实际时长计算，同站混配逐台判断。推荐方案共有 13 站、13 台触发该条件。表中的台数是需要配套的机器人数量，电池包数量及轮换周期须由厂商按负载和充电时间核定。</p>
-<p>充电桩及站点改造已计入报价。若在已计费用之外，每台另需一次性净增配费 b 万元，推荐方案首年支出为 3,252.29＋13b 万元。不同型号报价不同时按“需增配台数 × 相应型号净增配单价”逐项汇总。其他费用固定时，可用于增配的首年总额余量为 747.71 万元。供应商报价、后续换电运维费及交付能力明确后须重新核对预算和覆盖。</p>
-<h2>两组同覆盖目标对照</h2><div class="scroll"><table class="dataframe">
+<p>按附件字段字典，双班站需配备换电或快充；当单台续航严格短于本站服务时长的一半时，标记为需增配换电。跨午夜按实际时长计算，同站混配逐台判断。推荐方案共有 13 站、27 台触发该条件。表中的台数是需要配套的机器人数量，电池包数量及轮换周期须由厂商按负载和充电时间核定。</p>
+<p>充电桩及站点改造已计入报价。若在已计费用之外，每台另需一次性净增配费 b 万元，推荐方案首年支出为 2,686.67＋27b 万元。不同型号报价不同时按“需增配台数 × 相应型号净增配单价”逐项汇总。其他费用固定时，可用于增配的首年总额余量为 1313.33 万元。供应商报价、后续换电运维费及交付能力明确后须重新核对预算和覆盖。</p>
+<h2>Pareto非支配解（距理想点最近20组）</h2><div class="scroll"><table border="0" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>台数</th>
       <th>覆盖</th>
-      <th>覆盖率%</th>
-      <th>需增配换电台数</th>
-      <th>首年支出</th>
+      <th>替代人力</th>
+      <th>高危覆盖</th>
       <th>寿命成本</th>
-      <th>首年支出差额</th>
-      <th>寿命成本差额</th>
-    </tr>
-    <tr>
-      <th>方案</th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
+      <th>场景差异</th>
+      <th>理想距离</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>全库・12小时分界</th>
-      <td>41</td>
-      <td>2,417.00</td>
-      <td>97.97</td>
-      <td>13</td>
-      <td>3,252.29</td>
-      <td>4,016.08</td>
-      <td>0.00</td>
-      <td>0.00</td>
+      <th>61</th>
+      <td>1,539.00</td>
+      <td>140.81</td>
+      <td>120.00</td>
+      <td>3,311.76</td>
+      <td>0.13</td>
+      <td>0.39</td>
     </tr>
     <tr>
-      <th>仅限前15名</th>
-      <td>41</td>
-      <td>2,417.00</td>
-      <td>97.97</td>
-      <td>13</td>
-      <td>3,391.00</td>
-      <td>4,089.73</td>
-      <td>138.71</td>
-      <td>73.65</td>
+      <th>60</th>
+      <td>1,551.00</td>
+      <td>135.00</td>
+      <td>158.00</td>
+      <td>3,192.13</td>
+      <td>0.24</td>
+      <td>0.40</td>
     </tr>
     <tr>
-      <th>10小时分界</th>
-      <td>40</td>
-      <td>2,417.00</td>
-      <td>97.97</td>
-      <td>13</td>
-      <td>3,189.51</td>
-      <td>3,938.26</td>
-      <td>-62.78</td>
-      <td>-77.82</td>
+      <th>92</th>
+      <td>1,113.60</td>
+      <td>130.88</td>
+      <td>156.00</td>
+      <td>3,010.79</td>
+      <td>0.19</td>
+      <td>0.41</td>
+    </tr>
+    <tr>
+      <th>83</th>
+      <td>1,188.80</td>
+      <td>120.37</td>
+      <td>116.00</td>
+      <td>2,698.84</td>
+      <td>0.18</td>
+      <td>0.42</td>
+    </tr>
+    <tr>
+      <th>14</th>
+      <td>2,004.00</td>
+      <td>181.00</td>
+      <td>158.00</td>
+      <td>4,538.60</td>
+      <td>0.14</td>
+      <td>0.42</td>
+    </tr>
+    <tr>
+      <th>25</th>
+      <td>1,898.00</td>
+      <td>176.81</td>
+      <td>178.00</td>
+      <td>4,238.04</td>
+      <td>0.22</td>
+      <td>0.42</td>
+    </tr>
+    <tr>
+      <th>30</th>
+      <td>1,844.80</td>
+      <td>161.34</td>
+      <td>138.00</td>
+      <td>4,018.92</td>
+      <td>0.22</td>
+      <td>0.43</td>
+    </tr>
+    <tr>
+      <th>55</th>
+      <td>1,597.60</td>
+      <td>141.07</td>
+      <td>120.00</td>
+      <td>3,796.32</td>
+      <td>0.17</td>
+      <td>0.43</td>
+    </tr>
+    <tr>
+      <th>27</th>
+      <td>1,866.00</td>
+      <td>172.81</td>
+      <td>156.00</td>
+      <td>4,212.09</td>
+      <td>0.22</td>
+      <td>0.43</td>
+    </tr>
+    <tr>
+      <th>73</th>
+      <td>1,333.60</td>
+      <td>126.88</td>
+      <td>178.00</td>
+      <td>2,736.69</td>
+      <td>0.30</td>
+      <td>0.43</td>
+    </tr>
+    <tr>
+      <th>54</th>
+      <td>1,605.60</td>
+      <td>146.07</td>
+      <td>118.00</td>
+      <td>3,373.84</td>
+      <td>0.25</td>
+      <td>0.43</td>
+    </tr>
+    <tr>
+      <th>50</th>
+      <td>1,650.60</td>
+      <td>157.05</td>
+      <td>158.00</td>
+      <td>3,753.42</td>
+      <td>0.27</td>
+      <td>0.43</td>
+    </tr>
+    <tr>
+      <th>45</th>
+      <td>1,723.60</td>
+      <td>159.07</td>
+      <td>134.00</td>
+      <td>3,832.65</td>
+      <td>0.25</td>
+      <td>0.44</td>
+    </tr>
+    <tr>
+      <th>28</th>
+      <td>1,864.80</td>
+      <td>167.56</td>
+      <td>158.00</td>
+      <td>4,379.05</td>
+      <td>0.22</td>
+      <td>0.44</td>
+    </tr>
+    <tr>
+      <th>63</th>
+      <td>1,520.00</td>
+      <td>149.81</td>
+      <td>138.00</td>
+      <td>3,573.82</td>
+      <td>0.27</td>
+      <td>0.44</td>
+    </tr>
+    <tr>
+      <th>81</th>
+      <td>1,220.80</td>
+      <td>124.56</td>
+      <td>158.00</td>
+      <td>2,784.11</td>
+      <td>0.29</td>
+      <td>0.44</td>
+    </tr>
+    <tr>
+      <th>80</th>
+      <td>1,242.40</td>
+      <td>109.63</td>
+      <td>98.00</td>
+      <td>2,687.04</td>
+      <td>0.19</td>
+      <td>0.44</td>
+    </tr>
+    <tr>
+      <th>91</th>
+      <td>1,121.80</td>
+      <td>113.56</td>
+      <td>140.00</td>
+      <td>2,485.46</td>
+      <td>0.27</td>
+      <td>0.45</td>
+    </tr>
+    <tr>
+      <th>40</th>
+      <td>1,755.20</td>
+      <td>156.34</td>
+      <td>124.00</td>
+      <td>3,882.28</td>
+      <td>0.26</td>
+      <td>0.45</td>
+    </tr>
+    <tr>
+      <th>11</th>
+      <td>2,007.00</td>
+      <td>172.81</td>
+      <td>162.00</td>
+      <td>4,453.89</td>
+      <td>0.24</td>
+      <td>0.45</td>
     </tr>
   </tbody>
 </table></div>
-<p>三行均使用基准最高覆盖方案的全市、高危和七类场景目标、台数上限和预算，以六年成本现值最小求解。覆盖单位为单/日；首年支出、寿命成本和相对基准的差额均为万元。成本按附件报价计算，换电净增配费另列。全库基准与两套对照的逐站型号及换电需求均收录在对照采购清单。</p>
-<p><b>候选范围。</b>保持 12 小时分界，仅允许第二问综合排名前 15 名进入逐站筛选。基准实际采购的榜外合格型号为 R016 × 2、R021 × 1、R046 × 4。收窄范围后首年多支出 138.71 万元，六年成本现值多 73.65 万元。</p>
-<p><b>班次分界。</b>保持全库可选，将单班服务窗口上限从 12 小时改为 10 小时。已投放站中，S002、S007、S014、S022、S025 由单班改为双班。台数减少的站点为 S014（2 台降至 1 台）。对照方案需要 40 台；在相同任务目标下，首年已计费用节省 62.78 万元。电费随班次重算，附件未给出新增班组人工报价；若增班的首年额外人员成本超过该节省额，且其他增量成本相同，则 10 小时方案的首年支出会更高。</p>
-<p>上表保留了无机型可投的站点。S008 要求定位误差 ≤1.00 mm，可接受类别的最佳值为 1.13 mm；S030 仅接受双足人形，要求续航 ≥6 h、误差 ≤0.60 mm，而该类最长续航 4.8 h、最佳误差 1.13 mm。因此两站的 50 单/日构成全市供给缺口。另两套方案的逐站数据也已收入 CSV。</p>
-<h2>资金与寿命成本（万元）</h2><div class="scroll"><table class="dataframe">
+<p>单机严格负载口径下仅9站可行、全市覆盖上限16.78%；主模型按可拆分任务假设，将最低负载写为同站采购组合总额定负载约束。该假设的限制在论文稳健性部分单列。</p>
+<h2>资金与寿命成本（万元）</h2><div class="scroll"><table border="0" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>方案</th>
-      <th>成本优先</th>
-      <th>均衡覆盖</th>
-      <th>最高覆盖</th>
+      <th>成本效率型</th>
+      <th>推荐折中型</th>
+      <th>覆盖优先型</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>设备原价</th>
-      <td>3,029.60</td>
-      <td>3,281.00</td>
-      <td>3,602.70</td>
+      <td>2,610.70</td>
+      <td>3,132.60</td>
+      <td>4,668.10</td>
     </tr>
     <tr>
       <th>设备净支出</th>
-      <td>2,196.04</td>
-      <td>2,372.44</td>
-      <td>2,594.14</td>
+      <td>1,879.24</td>
+      <td>2,220.98</td>
+      <td>3,340.28</td>
     </tr>
     <tr>
       <th>配套</th>
-      <td>448.00</td>
-      <td>462.00</td>
-      <td>476.00</td>
+      <td>278.00</td>
+      <td>310.00</td>
+      <td>422.00</td>
     </tr>
     <tr>
       <th>首年运维</th>
-      <td>151.55</td>
-      <td>163.85</td>
-      <td>180.10</td>
+      <td>129.55</td>
+      <td>152.65</td>
+      <td>233.10</td>
     </tr>
     <tr>
       <th>年电费</th>
-      <td>1.75</td>
-      <td>1.87</td>
-      <td>2.05</td>
+      <td>2.50</td>
+      <td>3.04</td>
+      <td>3.97</td>
     </tr>
     <tr>
       <th>首年支出</th>
-      <td>2,797.34</td>
-      <td>3,000.16</td>
-      <td>3,252.29</td>
+      <td>2,289.29</td>
+      <td>2,686.67</td>
+      <td>3,999.35</td>
     </tr>
     <tr>
       <th>次年支出</th>
-      <td>157.84</td>
-      <td>170.63</td>
-      <td>187.55</td>
+      <td>135.94</td>
+      <td>160.27</td>
+      <td>244.07</td>
     </tr>
     <tr>
       <th>第三年支出</th>
-      <td>162.53</td>
-      <td>175.70</td>
-      <td>193.12</td>
+      <td>144.08</td>
+      <td>164.99</td>
+      <td>259.55</td>
     </tr>
     <tr>
       <th>三年支出</th>
-      <td>3,117.71</td>
-      <td>3,346.48</td>
-      <td>3,632.95</td>
+      <td>2,569.30</td>
+      <td>3,011.93</td>
+      <td>4,502.97</td>
     </tr>
     <tr>
       <th>寿命成本</th>
-      <td>3,450.95</td>
-      <td>3,700.87</td>
-      <td>4,016.08</td>
+      <td>2,855.17</td>
+      <td>3,311.76</td>
+      <td>5,017.96</td>
     </tr>
   </tbody>
 </table></div>
 <p>第三问按 2027 年初一次性购置和投运估算。设备按当年补贴抵扣计净采购支出，单台补贴为 min(单价×30%, 25 万元)；配套含每个启用站 8 万元改造费及每桩 6 万元。各站每 3 台配 1 桩，不足 3 台向上取整，跨站不合桩。首年支出包括设备净采购、站点配套、质保减免后的运维和运行电费。第二、三年按继续运行且不追加采购核算。</p>
-<p>预算约束为当年设备净支出 ≤3,400 万元，2027 年运维 ≤900 万元，各年支出 ≤4,000 万元，三年合计 ≤12,000 万元。最高覆盖方案设备净支出余量 805.86 万元，首年总额余量 747.71 万元。1.2 亿元是三年专项上限，六年成本现值单独核算。</p>
+<p>预算约束为当年设备净支出 ≤3,400 万元，2027 年运维 ≤900 万元，各年支出 ≤4,000 万元，三年合计 ≤12,000 万元。推荐方案设备净支出余量 1179.02 万元，首年总额余量 1313.33 万元。</p>
 <p>六年成本现值＝初始设备净支出＋配套费＋六年运维和电费现值−残值现值。运维以购入首年为起点每年上涨 3%，质保内市方承担 50%；按全年 365 日、双班 2.2 kWh/台·日、单班减半、电价 0.75 元/kWh 计电费，金额除以 10,000 换算万元。折现率 5%，经常支出按年末发生，残值取第六年末设备补贴前原价的 10%。</p>
 <h2>整数模型与求解</h2>
-<p>令 xᵢⱼ 为站点 i 采购产品 j 的非负整数台数，nᵢ＝Σⱼxᵢⱼ。仅允许通过机型、五项性能门槛、适配分阈值、IP、防爆及 TRL 核验的组合取正值；nᵢ ≤ 本站台数上限。附件未给出逐型号功能安全证书及所有 R4 站点的可燃气体标记，按已知字段筛选，并对化工装置区保守要求防爆；落地时仍须核实适用认证。服务时段仅给时间窗，24 小时站按双班，其他按服务窗口 ≤12 小时为单班、&gt;12 小时为双班处理，跨午夜按实际时长。这一分界为本次假设。</p>
-<p>站点有效完成量 qᵢ＝min(站点需求 dᵢ, 0.92 × 班次系数 × Σⱼ标称日产能ⱼxᵢⱼ)，单班系数 0.5、双班系数 1。双班标称日产能已包含两班；完成量按需求封顶，富余不能跨站抵扣。先遍历本站全部合格整数组合得到站点上界 qᵢmax，再计算场景物理可达率 ρₖmax＝Σᵢ∈kqᵢmax/Σᵢ∈kdᵢ，并施加 Σᵢ∈kqᵢ/Σᵢ∈kdᵢ≥min(85%,ρₖmax)。随后用 ε 约束法设置全市覆盖档，将 R4/R5 覆盖量固定在可达上界，分别求最低生命周期成本。</p>
-<p>按站枚举 0 到台数上限的整数多重组合，允许同站混配型号；在本站预算、成本及覆盖上均无优势的组合可剪枝。一个染色体含 36 个基因，每个基因选择本站的一种配置。每个覆盖档分别运行遗传算法：种群 120、240 代、4 元锦标赛、均匀交叉、每基因变异率 1.4/36、保留 8 个精英。再以可行解成本为上界，把每站选一项写成 0-1 混合整数规划，用 HiGHS 分支定界精修并校验。下表的最优性仅对应本页列明的假设和各档约束。</p><div class="scroll"><table class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>遗传算法寿命成本</th>
-      <th>寿命成本</th>
-      <th>精确求解间隙%</th>
-      <th>精修节省</th>
-    </tr>
-    <tr>
-      <th>方案</th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>成本优先</th>
-      <td>3,464.80</td>
-      <td>3,450.95</td>
-      <td>0.00</td>
-      <td>13.85</td>
-    </tr>
-    <tr>
-      <th>均衡覆盖</th>
-      <td>3,706.06</td>
-      <td>3,700.87</td>
-      <td>0.00</td>
-      <td>5.19</td>
-    </tr>
-    <tr>
-      <th>最高覆盖</th>
-      <td>4,016.08</td>
-      <td>4,016.08</td>
-      <td>0.00</td>
-      <td>0.00</td>
-    </tr>
-  </tbody>
-</table></div>
+<p>令 xᵢⱼ 为站点 i 采购产品 j 的非负整数台数，nᵢ＝Σⱼxᵢⱼ。为降低培训、备件和维护复杂度，每个站点采用单一型号。机型、自由度、续航、定位误差、泛化、适配、安全和 TRL 按单机准入；适配阈值按附件值乘以 50。最低负载按部署组合核验，要求 ΣⱼLⱼxᵢⱼ≥Lᵢmin；nᵢ不超过附件给定上限。服务时段按 12 小时区分单、双班。</p>
+<p>站点有效完成量 qᵢ＝min(站点需求 dᵢ, 0.92 × 班次系数 × Σⱼ标称日产能ⱼxᵢⱼ)，富余不能跨站抵扣。NSGA-II种群180、迭代220代，使用非支配排序、拥挤距离、锦标赛选择、均匀交叉和整数变异；所有输出方案再逐项校验预算、台数、组合负载、安全和适配约束。覆盖优先端点另由混合整数规划核验最大覆盖上界。</p>
 <p><small>来源为赛题 Excel 附件 1 至 4。此页和配套程序为 AI 辅助复算材料。工具为 OpenAI Codex（GPT-6 系列，使用日期 2026-11-27，具体版本发布日期未提供）。</small></p></main></html>

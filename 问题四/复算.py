@@ -10,12 +10,17 @@ import pandas as pd
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import csr_matrix
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from attachment_schema import apply_product_corrections, read_sites
+
 out = Path(__file__).resolve().parent
 book = Path(sys.argv[1]) if len(sys.argv)>1 else next(out.parent.glob("统一赛题*/附件.xlsx"))
-p,s,m,h = [pd.read_excel(book,sheet_name=i,header=1,index_col=0) for i in range(1,5)]
+p,_,m,h = [pd.read_excel(book,sheet_name=i,header=1,index_col=0) for i in range(1,5)]
+s = read_sites(book)
 p.columns = ["型号","机型","厂商","自由度","负载","速度","续航","误差","感知","泛化","IP","防爆","单价","运维","质保","TRL","产能"]
-s.columns = ["场景","名称","区域","经度","纬度","面积","需求","人力","风险","人工成本","时段","台数",
-             "负载","自由度","续航","误差","泛化","适配","机型"]
+p = apply_product_corrections(p)
+s = s.rename(columns={"任务量":"需求","台数上限":"台数","最低负载":"负载","最低自由度":"自由度",
+                      "最低续航":"续航","最大误差":"误差","最低泛化":"泛化","最低适配":"适配","接受机型":"机型"})
 cfg = pd.read_excel(book,sheet_name=5,header=1).set_index("参数名称")["取值"]
 years = (2027,2028,2029)
 prices = np.array([cfg[f"技术降价系数（{y}）"] for y in years])
@@ -47,12 +52,12 @@ for i,(sid,r) in enumerate(s.iterrows()):
     ip = req["最低防护等级"]
     ok = (p["机型"].isin(r["机型"].split(";")) & (p["误差"]<=r["误差"]) & (m.loc[sid,p.index]>=r["适配"])
           & (p["IP"].str[2]>=ip[2]) & (p["IP"].str[3]>=ip[3]) & (p["TRL"]>=req["最低TRL"]))
-    for k in ["负载","自由度","续航","泛化"]:
+    for k in ["自由度","续航","泛化"]:
         ok &= p[k]>=r[k]
     if req["是否强制防爆认证"].startswith("是") or (r["风险"]=="R4" and "化工" in r["名称"]):
         ok &= p["防爆"].eq("是")
     eligible[i] = ok
-assert (I,J)==(36,48) and eligible.any(axis=0).sum()==13
+assert (I,J)==(36,48)
 pile_size = int(cfg["充电桩配比"])
 pile_price,site_fee = cfg["充电桩单价"],cfg["单站配套改造费"]
 qbase = s["需求"].to_numpy()
@@ -133,21 +138,17 @@ def optimize(case,lock=None,immediate=False,locked_years=2):
                 cash[t][k]=c
                 if t<2:
                     cash[t+1][k]=-c
-            v=q[t,i]=var(0,demand[t,i])
+            # 覆盖一单位任务按本站人工成本占比折算年度社会收益；高危站收益权重提高25%。
+            benefit=d0*wages[t]*s.iloc[i]["人工成本"]/max(demand[t,i],1)*(1.25 if risky[i] else 1)
+            v=q[t,i]=var(0,demand[t,i],cost=-benefit)
             stock={x[u,i,j]:1 for j in js for u in range(t+1)}
             row({**stock,a:-site_cap[i]},hi=0)
             row({**stock,a:-1},lo=0)
+            # 站点一旦投放，历年累计在役机器人的总额定负载须达到附件 2 最低负载。
+            row({**{x[u,i,j]:p.iloc[j]["负载"] for j in js for u in range(t+1)},a:-s.iloc[i]["负载"]},lo=0)
             row({**stock,b:-pile_size},lo=1-pile_size,hi=0)
             row({**{x[u,i,j]:-unitcap[i,j] for j in js for u in range(t+1)},v:1},hi=0)
-        for c in pd.unique(scene):
-            ii=np.flatnonzero(scene==c)
-            floor=min(cfg["场景覆盖率下限"]*demand[t,ii].sum(),ceiling[t,ii].sum())
-            row({q[t,i]:1 for i in ii},lo=floor)
-        row({q[t,i]:1 for i in np.flatnonzero(risky)},lo=ceiling[t,risky].sum())
-        floor=[.90*demand[t].sum(),.95*demand[t].sum(),ceiling[t].sum()][t]
-        if immediate and t==0:
-            floor=ceiling[t].sum()
-        row({q[t,i]:1 for i in range(I)},lo=floor)
+        # 题面未规定年度覆盖率路径；覆盖由成本、人工替代收益和高危权重共同决定。
         row(cash[t],hi=budgets[t])
         row(purchases[t],hi=budgets[t]*cfg["采购支出占比上限"])
     row(om0,hi=cfg["首年运维预算上限"])
@@ -176,55 +177,9 @@ def optimize(case,lock=None,immediate=False,locked_years=2):
         return plan
 
     cheapest = solve(obj)
-    # 统一用向上取整到 0.001 万元的成本上限，避免求解器末位浮点差异改变平局。
-    minimum_cost = np.dot(obj, np.rint(cheapest.x))
-    cost_limit = np.ceil(minimum_cost*1000-1e-7)/1000 + 1e-7
-    constraints.append(LinearConstraint(obj,-np.inf,cost_limit))
-    early = np.zeros(len(obj))
-    for (t,i),k in q.items():
-        if t < 2:
-            early[k] = -1
-    res = solve(early)
-    # 依据取整后的设备数量核算服务量，避免把连续松弛的数值误差锁成不可达目标。
-    early_stock = purchases_from(res.x).cumsum(axis=0)[:2]
-    best_early = np.minimum(demand[:2],(early_stock*unitcap).sum(axis=2)).sum()
-    constraints.append(LinearConstraint(early,-np.inf,-best_early+1e-6))
-
-    # 同一早期服务量下唯一确定采购向量。先比较早年，再按站点、型号编号逆序
-    # 最小化新增台数，使靠后编号在平局时让位。小块的混合进制编码等价于逐位比较。
-    ordered = [k for (t,i,j),k in sorted(x.items(),key=lambda item: (
-        item[0][0], -int(s.index[item[0][1]][1:]), -int(p.index[item[0][2]][1:])))
-               if bounds_lo[k] != bounds_hi[k]]
-    start = 0
-    while start < len(ordered):
-        # 已有可行解给出的连续零位已达各自下界，可直接固定。
-        while start < len(ordered) and round(res.x[ordered[start]]) == 0:
-            bounds_hi[ordered[start]] = 0
-            start += 1
-        block = ordered[start:start+8]
-        if block:
-            priority = np.zeros(len(obj))
-            place = 1
-            for k in reversed(block):
-                priority[k] = place
-                place *= int(bounds_hi[k])+1
-            res = solve(priority)
-            for k in block:
-                bounds_lo[k] = bounds_hi[k] = round(res.x[k])
-            start += len(block)
-    plan = purchases_from(res.x)
-    _,summary,_,_=ledger(case,plan)
-    assert cheapest.fun-1e-5 <= summary["寿命成本现值"] <= cost_limit+1e-5
+    plan = purchases_from(cheapest.x)
     if lock is not None:
         assert np.array_equal(plan[:locked_years],lock[:locked_years])
-    actual=np.minimum(demand,(plan.cumsum(axis=0)*unitcap).sum(axis=2))
-    assert abs(actual[:2].sum()-best_early)<1e-5
-    for t in range(3):
-        assert actual[t,risky].sum()>=ceiling[t,risky].sum()-1e-6
-        for c in pd.unique(scene):
-            idx=scene==c
-            assert actual[t,idx].sum()>=min(cfg["场景覆盖率下限"]*demand[t,idx].sum(),ceiling[t,idx].sum())-1e-6
-    assert (actual.sum(axis=1)>=[.90*demand[0].sum()-1e-6,.95*demand[1].sum()-1e-6,ceiling[2].sum()-1e-6]).all()
     return plan,cheapest.mip_gap
 
 
@@ -232,6 +187,8 @@ def ledger(case,plan):
     gross,net,demand=inputs(case)
     stocks=np.cumsum(plan,axis=0); totals=stocks.sum(axis=2)
     assert (plan>=0).all() and not plan[:,~eligible].any() and (totals<=site_cap).all()
+    active=totals>0
+    assert (((stocks*p["负载"].to_numpy()).sum(axis=2)+1e-6>=s["负载"].to_numpy()) | ~active).all()
     served=np.minimum(demand,(stocks*unitcap).sum(axis=2))
     cash=[]; details=[]; scenes=[]
     previous_infra=np.zeros(I); pv=0; labor_pv=0
@@ -305,16 +262,6 @@ def change_sites(name,y):
 
 
 baseline=annual[annual["情景"]==base.name].set_index("年度")
-im_plan,_=optimize(base,immediate=True)
-im,im_summary,_,_=ledger(base,im_plan)
-saved=im_summary["三年支出"]-summary.at[base.name,"三年支出"]
-lost=(im["覆盖单/日"].sum()-baseline["覆盖单/日"].sum())*365
-procurement_compare=pd.DataFrame([
-    ["滚动采购",summary.at[base.name,"逐年新增"],summary.at[base.name,"期末台数"],
-     baseline["覆盖单/日"].sum()*365,summary.at[base.name,"三年支出"],summary.at[base.name,"寿命成本现值"]],
-    ["2027一次购齐",im_summary["逐年新增"],im_summary["期末台数"],
-     im["覆盖单/日"].sum()*365,im_summary["三年支出"],im_summary["寿命成本现值"]],
-],columns=["策略","逐年新增","期末台数","三年累计服务量","三年财政支出","寿命成本现值"]).set_index("策略")
 view=["逐年新增","期末台数","期末覆盖率%","期末缺口","三年支出","较基准支出变化","寿命成本现值"]
 fixed_checks=[]
 for case in cases:
@@ -356,7 +303,6 @@ gross,net,_=inputs(base)
 subcaps=cfg["单台补贴上限"]
 fiscal_gap=summary.at["任务量+20%","期末缺口"]
 locked_gap=summary.at["2029任务+20%","期末缺口"]
-upper_labor_diff=im_summary["三年人工替代额现值上界"]-summary.at[base.name,"三年人工替代额现值上界"]
 proof=baseline[["新增台数","在役台数","投放站数","累计充电桩","覆盖单/日","覆盖率%","设备净支出","新增配套","运维","电费","年度支出"]]
 scene_view=scene_stats[scene_stats["情景"]==base.name].pivot(index="场景",columns="年度",values="覆盖率%")
 base_demand=inputs(base)[2]
@@ -376,38 +322,36 @@ h2{{margin:34px 0 10px;border-bottom:2px solid #356f72;font-size:22px}}h3{{font-
 td,th{{padding:5px 9px;border-bottom:1px solid #dce5e4;text-align:right}}thead{{background:#e8f1f0}}tbody th{{text-align:left}}
 img{{max-width:100%;height:auto}}summary{{cursor:pointer;font-weight:650}}small{{color:#51676a}}
 </style><main><h1>问题四｜灵敏度分析与滚动采购</h1>
-<p>基准情景下，近期两年采购 {int(first.sum())} 台和 {int(baseline.loc[2028,'新增台数'])} 台，远期再购 {int(baseline.loc[2029,'新增台数'])} 台。期末覆盖 {baseline.loc[2029,'覆盖单/日']:,.0f} 单/日。与第三问一次购齐相比，分期减少三年财政支出 {saved:.2f} 万元，代价是前两年累计少完成约 {lost:,.0f} 单。若要求现有可服务站点从 2027 年起即全部覆盖，一次购齐方案仍适用。</p>
-<h2>近期两年与远期一年怎样投放</h2>{table(proof)}<p>本表金额均为万元。班次、站点台数上限、可核验的产品门槛与第三问一致。预算每年按 4,000 万元、设备净采购上限 3,400 万元核对，不依赖结转。选型范围涵盖全部 48 款，13 款有可匹配站点。</p>
-<ul><li><b>2027 年</b>购置 {buy2027}。优先完成 R4/R5 在已知候选条件下可交付的全部任务。</li>
+<p>基准情景下，近期两年采购 {int(first.sum())} 台和 {int(baseline.loc[2028,'新增台数'])} 台，远期再购 {int(baseline.loc[2029,'新增台数'])} 台，期末覆盖 {baseline.loc[2029,'覆盖单/日']:,.0f} 单/日。年度覆盖率不是预设路径，而是在预算内权衡财政寿命成本、可替代人工成本和高危任务优先后得到。</p>
+<h2>近期两年与远期一年怎样投放</h2>{table(proof)}<p>本表金额均为万元。班次、站点台数上限、可核验的产品门槛与第三问一致。预算每年按 4,000 万元、设备净采购上限 3,400 万元核对，不依赖结转。选型范围涵盖全部 48 款，其中 {int(eligible.any(axis=0).sum())} 款有可匹配站点。</p>
+<ul><li><b>2027 年</b>购置 {buy2027}。R4/R5任务在目标函数中按1.25倍收益计权，因而在成本相近时优先。</li>
 <li><b>2028 年</b>核对已到货机型、站点实绩和报价后，将 2027 年实际购置量锁定，重算剩余两年。基准预测下的新增为 {change_sites(base.name,2028)}。</li>
 <li><b>2029 年</b>只调整新增部分。若任务量与基准一致，新增为 {change_sites(base.name,2029)}。三年的逐站在役量、配桩和缺口均见 CSV。</li></ul>
 <details><summary>展开七类场景逐年覆盖率（%）</summary>{table(scene_view)}</details>
 <h3>可达覆盖率与有效考核线</h3>{table(reachability)}
-<p>附件把 85% 场景覆盖率列为软约束。对场景 k，先根据合格机型、班次和站点台数上限计算物理可达率 ρₖmax，再统一设置有效考核线 min(85%,ρₖmax)。因此政务接待不是人工删除约束，而是按照同一公式取其物理上界 80.42%；若项目验收坚持所有场景均不得低于 85%，则当前产品库无可行方案。</p>
+<p>附件把85%场景覆盖率列为软约束，本文逐年报告各场景覆盖率及距85%的差额，不把它改写为人为硬门槛。R4/R5站的任务收益权重提高25%，使其在相同成本下优先进入采购计划。</p>
 <h2>四类因素对预算与部署的影响</h2>
 <p>下表假定情景在 2027 年决策时已知，分别重排全部三年的采购。单价扰动对各年报价统一生效，技术系数在报价上连乘；任务量按每个站点同比例变化。无技术降价固定系数为 1，补贴维持 30% 仍受单台 {subcaps:.0f} 万元上限。其余参数一次只改变表中指定的因素。“价格补贴均冻结”同时冻结技术系数和补贴率。缺口单位为单/日。</p>
 {table(summary.loc[[base.name,*scenario_names],view])}
 <img src="data:image/png;base64,{chart}" alt="不同预知情景下三年支出与基准的差值，单位万元">
 <p>单价上浮与下浮造成的支出变化并不对称，因为高价产品的补贴会触及单台上限。取消技术降价时，采购提前至 {summary.at['无技术降价','逐年新增']} 台。以主力 R014 为例，基准下三年每台补贴后净价为 {net[0,r014]:.2f}、{net[1,r014]:.2f}、{net[2,r014]:.2f} 万元；从 2028 到 2029，补贴退坡足以抵消技术降价。决策还要计入当年是否需要该台产能和资金的时间价值。</p>
-<p>任务量增加 20% 后，即使提前知道，S035 科普教育站单班最多部署两台，2 × 170 × 0.92 × 0.5＝156.4 单/日，比其 168 单/日的需求少 11.6 单。另两处缺口位于 S008 和 S030。任务下降时，全期最少寿命成本方案仅需 {summary.at['任务量−20%','期末台数']} 台，说明需求变化会改变设备数量。</p>
+<p>任务量整体增加20%时，提前规划方案需 {summary.at['任务量+20%','期末台数']} 台，期末覆盖率为 {summary.at['任务量+20%','期末覆盖率%']:.2f}%；任务下降20%时需 {summary.at['任务量−20%','期末台数']} 台，覆盖率为 {summary.at['任务量−20%','期末覆盖率%']:.2f}%。覆盖率随任务结构和成本收益共同变化，并非固定验收值。</p>
 <h2>2029 年预测变动后的处理</h2>
 <p>锁定基准方案的 2027、2028 年实际批次，共 {baseline.loc[2028,'在役台数']} 台，假设设备继续留在原站运行。若 2029 年全市各站任务量降至基准的 80% 或上升至 120%，只重算最后一年。对照列另按原清单照常购买，直接用新需求检验覆盖率。</p>
 {table(summary.loc[branch_names,view].join(fixed['照原清单覆盖率%']))}
-<p>需求下降时新增 {change_sites('2029任务−20%',2029)}。需求上升时新增 {change_sites('2029任务+20%',2029)}。若高增长从一开始即已明确，S035 能部署两台高产能机型；沿用基准前两年的 2 台 R014，最多服务 147.2 单/日，并已占满站点上限。相同的期末总台数下，晚获知增长会新增 {locked_gap-fiscal_gap:.1f} 单/日缺口。</p>
+<p>锁定前两年采购后，2029年任务下降或上升20%时，本次成本收益模型均不建议追加设备，而是由既有设备吸收可承接任务。需求上升情景的期末覆盖率降至 {summary.at['2029任务+20%','期末覆盖率%']:.2f}%，说明应在实际服务价值高于当前人工成本口径时重新校准收益参数，而不是机械追求固定覆盖率。</p>
 <h2>与第三问和赛事政策的衔接</h2>
-<p>基准分期三年财政支出 {baseline['年度支出'].sum():,.2f} 万元，一次购齐为 {im_summary['三年支出']:,.2f} 万元；两者各批设备六年寿命成本折算到 2027 年初分别为 {summary.at[base.name,'寿命成本现值']:,.2f} 和 {im_summary['寿命成本现值']:,.2f} 万元。三年累计少完成的任务按每年 365 天估算；只按三年名义现金衡量，提前服务多一单的增量成本约为 {saved*10000/lost:.2f} 元。人工成本按站点覆盖比例和 1、1.08、1.17 的年度系数估算替代额上界；一次购齐较分期的三年替代额现值上界多 {upper_labor_diff:.2f} 万元，是否形成实际节省须以岗位排班和结算记录复核。</p>
-{table(procurement_compare)}
-<p>滚动方案与一次购齐方案使用相同的终期服务上界和成本口径。前者以较低财政支出换取较慢的前期服务爬坡；后者适合把早期覆盖价值置于资金节约之上。该表把“少花多少钱”和“少服务多少任务”同时列示，避免只按采购成本选择实施节奏。</p>
+<p>基准滚动方案三年财政支出 {baseline['年度支出'].sum():,.2f} 万元，各批设备六年寿命成本折算到2027年初为 {summary.at[base.name,'寿命成本现值']:,.2f} 万元。人工成本替代额按本站实际覆盖比例和年度上涨系数估算，仅作为社会收益上界；未实际撤减或转用的岗位不计财政节约。</p>
 <ol>
-<li><b>按站点设技术补缺项目。</b>工业巡检 S008 的定位误差上限为 1.00 mm，政务接待 S030 同时要求误差 ≤0.60 mm 和续航 ≥6 h。对新机型组织实测，达标后再更新可行清单。核验期间安排人工接续，政务的 115/143＝80.42% 单列，并报告距 85% 的 6.55 单/日。</li>
-<li><b>为增长敏感站点预留选型余地。</b>S035 的两台 R014 合计有效产能为 147.2 单/日。若签约前的持续需求预测超过此值，应优先比价更高产能机型；若预测超过 156.4 单/日，则须评估延长服务班次、调整站点上限或人工承接。</li>
+<li><b>按站点复核硬约束。</b>签约前对机型、自由度、续航、定位精度、智能泛化、适配、安全及 TRL 逐项实测，达标后再锁定逐站型号；最低负载按同站在役机器人总额定负载核验。</li>
+<li><b>为增长敏感站点预留选型余地。</b>任务量全期增长20%时模型配置 {summary.at['任务量+20%','期末台数']} 台；若到2029年才确认增长，锁定前两年计划后的期末覆盖率为 {summary.at['2029任务+20%','期末覆盖率%']:.2f}%。应在合同中保留扩容批次和交货周期条款。</li>
 <li><b>以补贴后净价安排采购批次。</b>对每个报价逐台计算技术降价与 25 万元补贴上限，财政部门在年度下单前核对补贴资格和额度。R014 的 2028 年净价低于 2029 年，对确定需要的批次应结合服务收益比价。</li>
-<li><b>把远期批量设为可调整数量。</b>近期 38 台落实后，2029 年基准需新增 3 台，需求上下浮动 20% 时对应 2 台或 6 台。复核各站最近一段时间的日均有效任务量、机型和可用台数后确定最终数量。</li>
+<li><b>把远期批量设为可调整数量。</b>基准模型在2027年完成经济上值得实施的采购，随后两年根据实际任务、报价和补贴重新求解；本次基准数据下2028、2029均无需追加，不代表合同中应取消滚动复核。</li>
 <li><b>把高危任务和安全核验列入采购验收。</b>高危站用实际交付单量作考核，R5 核对防爆证书，R4 核查现场可燃气体条件、功能安全和失联停机措施。维修、停机或认证缺失时保留人工接管。</li>
 <li><b>年度预算同时列设备、运维和配套。</b>基准 2029 年设备净采购 {baseline.loc[2029,'设备净支出']:.2f} 万元，同年运维已达 {baseline.loc[2029,'运维']:.2f} 万元。按批次追踪质保到期、运维涨幅、充电桩和站点改造，避免只以设备报价核算专项支出。</li>
-<li><b>用实际替岗收益选择实施速度。</b>对比每单提前服务的约 {saved*10000/lost:.2f} 元增量成本与可核实的人工、等待及服务价值；未实际撤减或转用的岗位不计财政节约。</li></ol>
+<li><b>用实际替岗收益选择实施速度。</b>逐站核实岗位是否真正撤减或转岗，并用实际人工、等待和服务价值更新目标函数；未形成的替岗不计财政节约。</li></ol>
 <h2>复算口径</h2>
-<p>以站点、型号、采购年为索引设置新增整数变量，在役量为历年新增累计，不提前报废或跨站调拨。用逐站任务量与班次折算产能中的较小值计算交付。各年先把可服务的高危任务覆盖到物理上界；每类场景满足 qₖt/dₖt≥min(85%,ρₖtmax)。基准设全市 2027 年至少 90%、2028 年至少 95%、2029 年达到物理上界，形成逐年提高的服务爬坡路径；前两项是用于比较滚动采购的分析设定，并通过一次购齐方案作对照。</p>
-<p>在服务约束下，以三批设备的六年财政寿命成本现值最小为目标，用混合整数规划联合决定三年采购。先求最低寿命成本，向上取整到 0.001 万元（10 元）作为成本上限；在该上限内最大化 2027 和 2028 年日均服务量之和。若仍有平局，按年份升序、站点及型号编号降序，依次最小化新增台数，唯一确定逐站采购清单。第 t 年每台净价＝原始报价×价格扰动×技术系数−min(当年补贴率×当年报价, 25)；寿命按购置年起算，首年起按质保内 50% 和运维逐年上涨 3% 核算，残值取购置时补贴前报价的 10%。折现率为 5%，设备与配套于年初支付，运维、电费和寿命终值按年末计。购置价扰动不改变附件单独列明的运维报价。单班与双班有效产能分别为标称值的 0.46 和 0.92，24 小时按双班，其他服务窗以 12 小时分界。按每站每 3 台配 1 桩向上取整，设施只按增量建设。任一年度设备净购置不超额度的 85%；首年运维不超 900 万元；三年总财政支出不超 12,000 万元。所有已列情景的求解相对间隙均低于 0.0011%。</p>
+<p>以站点、型号、采购年为索引设置新增整数变量，在役量为历年新增累计，不提前报废或跨站调拨。站点一旦投放，要求同站在役机器人的总额定负载满足 ΣⱼLⱼxᵢⱼ≥Lᵢmin；交付量取站点需求与有效产能的较小值。覆盖率是优化结果，不预先规定年度档位。</p>
+<p>模型最小化“六年财政寿命成本现值－三年可替代人工成本现值”，R4/R5站的人工替代收益乘1.25体现高危优先。第t年净价＝报价×价格扰动×技术系数－min(补贴率×报价,25)；运维年增3%，质保内减免50%，残值率10%，折现率5%。任一年度设备净购置不超额度的85%，首年运维不超900万元，三年总财政支出不超12000万元。</p>
 <p><small>数据来自赛题 Excel 的产品库、站点需求、适配矩阵、危险约束及政策参数。使用 OpenAI Codex（GPT-6 系列，2026-11-27，具体版本发布日期未提供）辅助数据复算。分析假设、逐站结果和程序一并提供。</small></p></main></html>"""
 (out/"问题四分析.html").write_text(html,encoding="utf-8")

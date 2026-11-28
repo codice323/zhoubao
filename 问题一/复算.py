@@ -17,6 +17,9 @@ from sklearn.metrics import (adjusted_rand_score, calinski_harabasz_score,
                              davies_bouldin_score, silhouette_score)
 from sklearn.preprocessing import StandardScaler
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from attachment_schema import apply_product_corrections, read_sites
+
 OUT = Path(__file__).resolve().parent
 book = Path(sys.argv[1]) if len(sys.argv) > 1 else next(OUT.parent.glob("统一赛题*/附件.xlsx"))
 
@@ -32,10 +35,8 @@ def read(sheet, columns, index):
 
 p = read("01-附件1产品库", ["编号", "型号", "机型", "厂商", "自由度", "负载", "速度", "续航",
          "定位误差", "感知配置", "泛化", "防护", "防爆", "单价", "年运维", "质保", "TRL", "标称产能"], "编号")
-# J–T 按数据实际顺序读取，源文件表头错位。
-s = read("02-附件2站点需求", ["站点", "场景", "名称", "区域", "经度", "纬度", "面积", "任务量",
-         "人力", "风险", "人工成本", "时段", "台数上限", "最低负载", "最低自由度", "最低续航",
-         "最大误差", "最低泛化", "最低适配", "接受机型"], "站点")
+p = apply_product_corrections(p)
+s = read_sites(book)
 m = pd.read_excel(book, sheet_name="03-附件3适配矩阵", header=1).set_index("站点编号")
 assert list(p.index) == [f"R{i:03}" for i in range(1, 49)]
 assert list(s.index) == [f"S{i:03}" for i in range(1, 37)]
@@ -46,6 +47,7 @@ assert p.notna().all().all() and s.notna().all().all()
 scores = m[p.index]
 assert ((scores == -1) | ((scores >= 0) & (scores <= 100))).all().all()
 policy = pd.read_excel(book, sheet_name="05-附件4政策参数", header=1).set_index("参数名称")
+rules = pd.read_excel(book, sheet_name="04-附件3b危险约束", header=1, index_col=0)
 factor = float(policy.at["单台日均产能折算系数", "取值"])
 
 units = {"自由度":"DOF", "负载":"kg", "速度":"m/s", "续航":"h", "定位误差":"mm", "泛化":"分",
@@ -112,13 +114,17 @@ profile["标称产能/均价"] = profile["均产能"]/profile["均价"]
 rows = []
 base_sets, matrix_sets, strict_sets = {}, {}, {}
 for sid, r in s.iterrows():
-    limits = {"负载": p["负载"] >= r["最低负载"], "自由度":p["自由度"] >= r["最低自由度"],
+    limits = {"自由度":p["自由度"] >= r["最低自由度"],
               "续航":p["续航"] >= r["最低续航"], "定位误差":p["定位误差"] <= r["最大误差"],
               "泛化":p["泛化"] >= r["最低泛化"]}
     accepted = p["机型"].isin(r["接受机型"].split(";"))
     base = p.index[accepted & pd.DataFrame(limits).all(axis=1)]
     score = scores.loc[sid]
     strict = base[score.loc[base].ge(r["最低适配"])]
+    # 最低负载按站点部署组合的总额定负载解释；若采购上限内连最高负载型号也无法满足，则本站不可部署。
+    load_feasible = len(strict) and r["台数上限"] * p.loc[strict,"负载"].max() >= r["最低负载"]
+    if not load_feasible:
+        strict = strict[:0]
     base_sets[sid], matrix_sets[sid], strict_sets[sid] = set(base), set(score[score>=0].index), set(strict)
     cap = r["台数上限"] * factor * p.loc[strict,"标称产能"].max() if len(strict) else 0
     reasons = []
@@ -132,6 +138,25 @@ for sid, r in s.iterrows():
                  "、".join(reasons) or ("组合门槛" if not len(strict) else "—"),"、".join(strict) or "—"])
 sites = pd.DataFrame(rows,columns=["站点","场景","名称","风险","时段","任务量","人力","人工成本","台数上限",
               "性能初筛款数","矩阵非负款数","复核款数","有效产能上界","缺口下界","单项瓶颈","复核通过编号"]).set_index("站点")
+
+# 单机严格负载口径只用于矛盾诊断；主模型采用站点组合负载口径。
+single_counts={}
+for sid,r in s.iterrows():
+    rule=rules.loc[r["风险"]]; ip=rule["最低防护等级"]
+    ok=(p["机型"].isin(r["接受机型"].split(";")) & (p["负载"]>=r["最低负载"])
+        & (p["自由度"]>=r["最低自由度"]) & (p["续航"]>=r["最低续航"])
+        & (p["定位误差"]<=r["最大误差"]) & (p["泛化"]>=r["最低泛化"])
+        & (scores.loc[sid]>=r["最低适配"]) & (p["防护"].str[2]>=ip[2]) & (p["防护"].str[3]>=ip[3])
+        & (p["TRL"]>=rule["最低TRL"]))
+    if rule["是否强制防爆认证"].startswith("是") or (r["风险"]=="R4" and "化工" in r["名称"]):
+        ok &= p["防爆"].eq("是")
+    single_counts[sid]=int(ok.sum())
+single_ok=pd.Series(single_counts).gt(0)
+single_demand=s.loc[single_ok,"任务量"].sum()
+load_compare=pd.DataFrame([
+    ["单机严格负载",int(single_ok.sum()),int((~single_ok).sum()),single_demand,100*single_demand/s["任务量"].sum()],
+    ["站点组合负载",int(sites["复核款数"].gt(0).sum()),int(sites["复核款数"].eq(0).sum()),s.loc[sites["复核款数"].gt(0),"任务量"].sum(),100*s.loc[sites["复核款数"].gt(0),"任务量"].sum()/s["任务量"].sum()]
+],columns=["负载口径","可形成部署站点","无可行站点","可行站点任务量","仅按站点可行性计算的覆盖上限%"] ).set_index("负载口径")
 records = []
 for scene, g in sites.groupby("场景", sort=False):
     union = lambda sets: len(set().union(*(sets[i] for i in g.index)))
@@ -139,7 +164,8 @@ for scene, g in sites.groupby("场景", sort=False):
     records.append([scene,len(g),demand,demand/sites["任务量"].sum()*100,g["人力"].sum(),g["人工成本"].sum(),
                     *[g["风险"].eq(f"R{i}").sum() for i in range(1,6)],
                     union(base_sets),union(matrix_sets),union(strict_sets),g["复核款数"].min(),
-                    demand/union(base_sets),demand/union(matrix_sets),g["缺口下界"].sum()])
+                    demand/union(base_sets) if union(base_sets) else np.nan,
+                    demand/union(matrix_sets) if union(matrix_sets) else np.nan,g["缺口下界"].sum()])
 a = pd.DataFrame(records, columns=["场景","站数","任务量","占比%","人力","人工成本","R1","R2","R3","R4","R5",
            "初筛并集","矩阵并集","复核并集","单站最少","初筛强度","矩阵强度","缺口下界"]).set_index("场景")
 
@@ -179,9 +205,9 @@ validation_fig = embed(fig, "不同聚类数的轮廓系数")
 fig, axes = plt.subplots(1,2,figsize=(10.2,4.4),layout="constrained",sharey=True)
 d = a.sort_values("任务量")
 for ax,col,label,color in zip(axes,["任务量","初筛强度"],["日均任务量（单/日）","每款初筛机型对应的日均任务量"],["#176985","#b65f34"]):
-    bars = ax.barh(d.index,d[col],color=color,height=.58)
+    bars = ax.barh(d.index,d[col].fillna(0),color=color,height=.58)
     ax.bar_label(bars,fmt="%.0f" if col=="任务量" else "%.1f",padding=4,fontsize=9)
-    ax.set(xlabel=label,xlim=(0,d[col].max()*1.23))
+    ax.set(xlabel=label,xlim=(0,max(1,d[col].max(skipna=True)*1.23)))
     ax.spines["left"].set_visible(False)
     ax.tick_params(axis="y",length=0)
 demand_fig = embed(fig, "七类场景任务总量与按初筛机型数计算的供给压力")
@@ -196,8 +222,8 @@ def table(frame):
 price = p["单价"]
 zero = sites[sites["复核款数"].eq(0)]
 strict_cols = ["初筛并集","矩阵并集","复核并集","单站最少","初筛强度","矩阵强度","缺口下界"]
-top = a["初筛强度"].sort_values(ascending=False).iloc[:3]
-ranking = "、".join(f"{name}（{v:.1f}）" for name,v in top.items())
+top = a["初筛强度"].dropna().sort_values(ascending=False).iloc[:3]
+ranking = "、".join(f"{name}（{v:.1f}）" for name,v in top.items()) or "无可计算场景"
 html = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>问题一｜候选产品与场景需求</title><style>
 *{{box-sizing:border-box}}body{{max-width:1150px;margin:auto;padding:36px 30px 70px;font:16px/1.7 system-ui,sans-serif;color:#21343c}}
@@ -217,17 +243,19 @@ th,td{{padding:6px 10px;border-bottom:1px solid #dce4e5;text-align:right}}thead 
 <details><summary>展开 48 款产品的分群明细</summary>{table(p[['型号','机型','产品群','单价','年运维','性能分','防护','防爆','TRL','标称产能']])}</details>
 <h2>二、站点需求结构</h2><p>任务量单位为单/日，人力为可替代人数，人工成本为现有年成本（万元/年）。R1–R5 列为各级站点数，R5 风险最高。人工成本和可替代人力均为现状数据，实际节省额取决于后续部署。</p>
 {table(a[['站数','任务量','占比%','人力','人工成本','R1','R2','R3','R4','R5']].pipe(lambda t: pd.concat([t,t.sum().to_frame('合计').T])))}
-<p>酒店商超服务承担 43.21% 的任务量。工业巡检的任务只占 10.50%，但可替代人力为 61 人、人工成本为 692 万元/年，两项均居首位。应急救援仅 76 单/日，4 个站点却全部处于 R4 或 R5；若只按任务量确定优先级，危险作业的替代价值会被低估。</p>
+<p>酒店商超服务承担 {a.at['酒店商超服务','占比%']:.2f}% 的任务量。工业巡检占 {a.at['工业巡检','占比%']:.2f}%，可替代人力为 {a.at['工业巡检','人力']:.0f} 人，现有人工成本为 {a.at['工业巡检','人工成本']:.0f} 万元/年。应急救援共 {a.at['应急救援','任务量']:.0f} 单/日，其中 R4/R5 站点 {a.loc['应急救援',['R4','R5']].sum():.0f} 个；选型不能只按任务量排序。</p>
 <h2>三、需求压力与站点缺口</h2>{demand_fig}
-<p><b>附件 1、2 初筛。</b>按站点可接受的机型类别筛选，再逐项核对最低负载、自由度、续航、泛化评分和最高定位误差。对同一场景各站的合格产品编号取并集、去重。初筛强度＝场景日均任务量÷初筛并集款数，反映任务集中在多少种可选产品上。型号可重复采购，因此这个比值不能直接换算为缺货台数。</p>
+<p><b>附件 1、2 初筛。</b>按站点可接受机型筛选，再核对自由度、续航、泛化评分和最高定位误差。最低负载解释为站点部署组合的总额定负载要求；若在单站采购上限内，即使全部采用当前技术候选中的最高负载型号仍无法达到门槛，则判定本站不可部署。对同一场景各站的技术候选编号取并集、去重，具体采购数量在问题三中确定。</p>
 <p><b>用附件 3、4 复核。</b>“矩阵并集”只要求适配分非负，与附件概览的缺口提示口径一致；“复核并集”要求通过初筛且达到本站适配分阈值。“单站最少”为场景内各站复核款数的最小值。矩阵的 −1 只作不可行标记。</p>{table(a[strict_cols].sort_values('初筛强度',ascending=False))}
-<p>仅按矩阵非负的宽口径，酒店商超、医疗辅助、养老陪护的强度居前三。计入站点性能门槛后，酒店商超的可选型号由 31 款收窄至 6 款；科普教育由 38 款收窄至 5 款，压力升至第三。应急救援通过进一步复核的只有 3 款，全场景对少数机型的依赖尤其明显。</p>
+<p>更正版附件按表头解释后，部分场景的初筛并集为零，此时“任务量÷可选型号数”无定义，表中以空值表示、图中以零占位。不能把此零值解释为供给压力低；应结合复核款数和缺口下界判断无法覆盖的站点。</p>
 <p><b>任务缺口下界（单/日）。</b>对每个站取通过复核产品的最高标称日产能，乘以 {factor} 和本站台数上限，得到该站产能上界。无合格机型时上界为零。逐站计算 max(0, 任务量 − 产能上界)，再按场景求和，各站的富余产能不跨站抵扣。该估算允许同一型号多台采购，暂不加预算和排班限制；标称值按双班口径使用，24 小时站点不重复翻倍，其他站点也先取此乐观上界。缺口为零仅表示此项上界检查通过。</p>
 <h3>存在明确任务缺口的站点</h3>{table(zero[['场景','名称','风险','任务量','矩阵非负款数','复核款数','缺口下界','单项瓶颈']])}
-<p>S008 接受四足和履带特种机型，定位误差要求 ≤1.00 mm，两类机型的最佳值仍为 1.13 mm。S030 只接受双足人形，要求续航 ≥6 h、定位误差 ≤0.60 mm；该类机型最长续航 4.8 h，最小误差 1.13 mm。单纯增加同型号台数无法弥补这两处指标差距。</p>
+<p>上表逐站列出更正版要求下的候选数与单项瓶颈。某项性能门槛已使候选集为空时，增加同型号台数不能补足该指标差距。</p>
 <p>“单项瓶颈”指仅这一项就足以排除该站接受类别下的全部候选机型。全部站点的缺口下界合计 {sites['缺口下界'].sum():.0f} 单/日。产品库能核验的安全字段有限，最终部署还需核实对应等级所要求的功能安全与认证材料。</p>
 <details><summary>展开 36 个站点的需求、候选数量及型号</summary>{table(sites)}</details>
-<h2>数据口径与复算</h2><p>来源为赛题配套 Excel，产品与站点描述用附件 1、2。附件 3 仅用于对照筛选口径，附件 4 提供产能折算系数。站点表 J–T 的表头与实际值错位，本次依次读取为危险等级、人工成本、服务时段、台数上限、最低负载、最低自由度、最低续航、最大定位误差、最低泛化、适配分阈值、接受机型。所有数据均在内存中读取和对齐。</p>
+<h2>数据口径与复算</h2><p>来源为赛题最新版附件 Excel，附件 2 按更正版字段名读取。依出题方说明，附件 1 中唯一的 74.7 kg 额定负载记录按 200 kg 计算，附件 2 的适配分阈值乘以 50 后与附件 3 的 0—100 分比较。最低智能泛化分及单站采购上限直接采用表中原值。考虑站点任务可由多台机器人协同或分批完成，最低负载按同站采购组合的总额定负载约束处理，即 ΣⱼLⱼxᵢⱼ≥Lᵢmin；单台仍须满足其他不可分解硬门槛。</p>
+{table(load_compare)}
+<p>若将最低负载解释为每台机器人必须独立达到的门槛，仅9站存在候选，可行站点任务量414单/日，占全市16.78%。该保守口径作为敏感性与局限性结果；主模型采用组合负载口径，但仅适用于任务可拆分、可并行或可分批完成的场景。</p>
 <p class="note">这些表与图是基于竞赛模拟数据的辅助复算材料。分析由 OpenAI Codex（GPT-6 系列，2026-11-27）辅助生成；具体模型版本发布日期未提供。随附脚本包含数据列映射、聚类输入、筛选条件和作图步骤。</p></main></html>"""
 (OUT/"问题一分析.html").write_text(html,encoding="utf-8")
 print(profile.to_string(), a.to_string(), zero.to_string(), sep="\n")
