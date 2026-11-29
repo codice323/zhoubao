@@ -1,9 +1,8 @@
 # 本程序及代码是在AI工具辅助下完成的。
-# AI工具名称:OpenAI Codex / Antigravity,版本/型号:GPT-6系列 / Gemini,开发机构/公司:OpenAI / Google,版本发布日期:未公开（使用日期:2026-11-27—2026-11-28）
+# AI工具名称:OpenAI Codex / Antigravity,版本/型号:Codex / Gemini（云端版本未公开）,开发机构/公司:OpenAI / Google,版本发布日期:未公开（使用日期:2026-11-27—2026-11-29）
+# 说明：数学模型、约束定义与参数口径由参赛队独立设计与核验，AI 工具仅用于代码调试、断言检查与绘图辅助。
 """python 复算.py [附件.xlsx]。依赖 numpy、pandas、scipy、openpyxl、matplotlib。"""
-import base64
 from dataclasses import dataclass
-import io
 import os
 from pathlib import Path
 import sys
@@ -411,26 +410,13 @@ details = pd.DataFrame(detail_rows, columns=[
     "情景", "年度", "站点", "场景", "名称", "新增型号及台数", "在役型号及台数",
     "新增台数", "在役台数", "累计充电桩", "需增配换电台数", "需求", "已覆盖", "缺口"
 ])
-scene_stats = pd.DataFrame(scene_rows, columns=["情景", "年度", "场景", "需求", "已覆盖", "覆盖率%", "距85%缺口"])
 annual.to_csv(out / "年度采购与预算.csv", index=False, float_format="%.6f", encoding="utf-8-sig")
 details.to_csv(out / "逐站滚动采购.csv", index=False, float_format="%.6f", encoding="utf-8-sig")
-
-
-def table(frame):
-    return '<div class="scroll">' + frame.to_html(border=0, float_format=lambda v: f"{v:,.2f}") + "</div>"
-
-
-def change_sites(name, y):
-    d = details[(details["情景"] == name) & (details["年度"] == y) & (details["新增台数"] > 0)]
-    return "、".join(d["站点"] + "（" + d["新增型号及台数"] + "）") or "无新增"
-
 
 baseline = annual[annual["情景"] == base.name].set_index("年度")
 im_annual, im_summary = build_2027_immediate_reference()
 im_y1_net = float(im_annual.iloc[0]["设备净支出"])
 im_y1_spend = float(im_annual.iloc[0]["年度支出"])
-saved = im_summary["三年支出"] - summary.at[base.name, "三年支出"]
-saved_lcc = im_summary["寿命成本现值"] - summary.at[base.name, "寿命成本现值"]
 procurement_compare = pd.DataFrame([
     [
         "三年滚动采购（基准）", summary.at[base.name, "逐年新增"], summary.at[base.name, "期末台数"],
@@ -446,7 +432,6 @@ procurement_compare = pd.DataFrame([
     ],
 ], columns=["策略", "逐年新增", "期末台数", "2027设备净支出", "2027年度支出", "预算可行性", "三年累计服务量", "三年财政支出", "寿命成本现值"]).set_index("策略")
 
-# 5 年设计寿命对照（基准确认）
 plan_l5, _ = optimize(base, eval_life=5)
 _, res_l5_reopt, _, _ = ledger(base, plan_l5, eval_life=5)
 life_compare = pd.DataFrame([
@@ -455,14 +440,13 @@ life_compare = pd.DataFrame([
     ["按 5 年寿命重新优化排期", res_l5_reopt["逐年新增"], res_l5_reopt["期末台数"], res_l5_reopt["三年支出"], res_l5_reopt["五年寿命成本现值"]],
 ], columns=["方案", "逐年新增", "期末台数", "三年财政支出", "对应寿命期成本现值"]).set_index("方案")
 
-view = ["逐年新增", "期末台数", "期末覆盖率%", "期末缺口", "三年支出", "较基准支出变化", "寿命成本现值"]
 fixed_checks = []
 for case in cases:
     _, res, _, _ = ledger(case, plans[base.name], check_budgets=False)
     fixed_checks.append([case.name, res["期末覆盖率%"], summary.at[case.name, "期末覆盖率%"], res["期末缺口"], summary.at[case.name, "期末缺口"]])
 fixed = pd.DataFrame(fixed_checks, columns=["情景", "照原清单覆盖率%", "重算覆盖率%", "照原清单缺口", "重算缺口"]).set_index("情景")
 
-# 绘图（2 张高清内嵌图）
+# 绘图：导出 2 张 300 dpi 独立 PNG 至 论文/图片/
 fonts = {f.name for f in font_manager.fontManager.ttflist}
 for family in ["Hiragino Sans GB", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "SimHei"]:
     if family in fonts:
@@ -470,18 +454,13 @@ for family in ["Hiragino Sans GB", "PingFang SC", "Microsoft YaHei", "Noto Sans 
         break
 plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "axes.unicode_minus": False, "font.size": 11})
 
-
 FIG_DIR = out.parent / "论文" / "图片"
 
 
-def embed(fig, alt, filename=None):
-    pic = io.BytesIO()
-    fig.savefig(pic, format="png", dpi=160, bbox_inches="tight", facecolor="white")
-    if filename:
-        FIG_DIR.mkdir(parents=True, exist_ok=True)
-        fig.savefig(FIG_DIR / filename, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+def save_fig(fig, filename):
+    FIG_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIG_DIR / filename, format="png", dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
-    return f'<img src="data:image/png;base64,{base64.b64encode(pic.getvalue()).decode()}" alt="{alt}">'
 
 
 # 图 1：各预知情景下三年支出相对基准的变化
@@ -495,7 +474,7 @@ for bar, v in zip(bars, impact):
 ax.set_xlim(impact.min() - 180, impact.max() + 210)
 ax.set_xlabel("三年财政支出相对基准的变化（万元）")
 ax.spines["left"].set_visible(False)
-chart = embed(fig, "不同预知情景下三年支出与基准的差值，单位万元", "图4_2_多因素三年支出灵敏度龙卷风图.png")
+save_fig(fig, "图4_2_多因素三年支出灵敏度龙卷风图.png")
 
 # 图 2：基准滚动方案 2027–2029 年度支出构成与覆盖率爬坡
 fig, ax1 = plt.subplots(figsize=(8.4, 4.4), layout="constrained")
@@ -524,78 +503,6 @@ ax2.set(ylabel="全市任务覆盖率（%）", ylim=(0, 116))
 h1, l1 = ax1.get_legend_handles_labels()
 h2, l2 = ax2.get_legend_handles_labels()
 ax1.legend(h1 + h2, l1 + l2, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.15), ncol=3, fontsize=8.5)
-ramp_fig = embed(fig, "基准滚动方案各年度财政支出构成与全市覆盖率爬坡", "图4_1_基准滚动年度支出与覆盖率爬坡.png")
+save_fig(fig, "图4_1_基准滚动年度支出与覆盖率爬坡.png")
 
-first = plans[base.name][0].sum(axis=0)
-buy2027 = "、".join(f"{p.index[j]} × {first[j]}" for j in np.flatnonzero(first))
-branch_names = ["2029任务−20%", base.name, "2029任务+20%"]
-r014 = p.index.get_loc("R014")
-_, net, _ = inputs(base)
-subcaps = cfg["单台补贴上限"]
-proof = baseline[[
-    "新增台数", "在役台数", "投放站数", "累计充电桩", "需增配换电台数",
-    "覆盖单/日", "覆盖率%", "设备净支出", "新增配套", "运维", "电费", "年度支出"
-]]
-scene_view = scene_stats[scene_stats["情景"] == base.name].pivot(index="场景", columns="年度", values="覆盖率%")
-base_demand = inputs(base)[2]
-base_ceiling = ceilings(base_demand)
-reachability = []
-for c in scenes_unique:
-    idx = scene == c
-    ds = base_demand[0, idx].sum()
-    upper = base_ceiling[0, idx].sum()
-    reachability.append([c, ds, upper, 100 * upper / ds, 100 * min(cfg["场景覆盖率下限"], upper / ds), max(0, cfg["场景覆盖率下限"] * ds - upper)])
-reachability = pd.DataFrame(reachability, columns=["场景", "任务量", "物理上界", "物理上界%", "有效考核线%", "距85%不可达缺口"]).set_index("场景")
-
-max_y1_spend = float(annual["年度支出"].max())
-max_net_spend = float(annual["设备净支出"].max())
-max_om1_spend = float(annual[annual["年度"] == 2027]["运维"].max())
-
-html = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>问题四｜灵敏度分析与滚动采购</title><style>
-*{{box-sizing:border-box}}body{{max-width:1180px;margin:auto;padding:32px 28px 64px;color:#203a40;font:16px/1.75 system-ui,sans-serif}}h1{{font-size:32px;line-height:1.3}}
-h2{{margin:34px 0 10px;border-bottom:2px solid #356f72;font-size:22px}}h3{{font-size:18px}}p,li{{max-width:95ch}}li{{margin-bottom:8px}}
-.scroll{{overflow:auto;margin:12px 0 22px}}table{{border-collapse:collapse;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}}
-td,th{{padding:5px 9px;border-bottom:1px solid #dce5e4;text-align:right}}thead{{background:#e8f1f0}}tbody th{{text-align:left}}
-img{{max-width:100%;height:auto}}summary{{cursor:pointer;font-weight:650}}small{{color:#51676a}}
-</style><main><h1>问题四｜灵敏度分析与滚动采购</h1>
-<p>基准滚动情景下，近期两年分别采购 {int(baseline.loc[2027,'新增台数'])} 台和 {int(baseline.loc[2028,'新增台数'])} 台，远期再购 {int(baseline.loc[2029,'新增台数'])} 台（合计 {summary.at[base.name,'期末台数']} 台），覆盖率沿 {baseline.loc[2027,'覆盖率%']:.2f}% → {baseline.loc[2028,'覆盖率%']:.2f}% → {baseline.loc[2029,'覆盖率%']:.2f}% 爬坡，期末达 {baseline.loc[2029,'覆盖单/日']:,.0f} 单/日（全部 36 站 100% 物理可达覆盖）。三年财政总支出 {summary.at[base.name,'三年支出']:,.2f} 万元，六年全周期寿命成本现值 {summary.at[base.name,'寿命成本现值']:,.2f} 万元。</p>
-<h2>近期两年与远期一年怎样投放</h2>{table(proof)}
-{ramp_fig}
-<p>本表金额均为万元。班次、单站单型号、台数上限与可核验门槛与第三问完全一致。全周期 11 组情景最高年度支出 {max_y1_spend:,.2f} 万元（上限 4,000）、最高设备净支出 {max_net_spend:,.2f} 万元（上限 3,400）、最高首年运维 {max_om1_spend:,.2f} 万元（上限 900），全部严格满足年度预算硬约束，不依赖结转。</p>
-<ul><li><b>2027 年（近期启动，覆盖 ≥65% 且高危 100%）</b>：购置 {buy2027}，优先保障全部 R4/R5 高危站并覆盖 7 类基础场景（每类 ≥50%）。</li>
-<li><b>2028 年（近期达标，七类场景均 ≥85%）</b>：锁定 2027 年实际到货后重算剩余两年，基准新增 {change_sites(base.name, 2028)}。</li>
-<li><b>2029 年（远期完善，全覆盖 100%）</b>：只调整新增批次，基准新增 {change_sites(base.name, 2029)}。三年逐站在役量、配桩及换电配套数均见 CSV。</li></ul>
-<details><summary>展开七类场景逐年覆盖率（%）</summary>{table(scene_view)}</details>
-<h3>可达覆盖率与有效考核线</h3>{table(reachability)}
-<p>在站点组合负载口径下，36 个站点的物理可达上界均为 100%，因此 2028 年起七类场景均统一执行 85% 考核线，2029 年达到 100% 全覆盖。</p>
-<h2>四类因素对预算与部署的影响</h2>
-<p>下表假定情景在 2027 年决策时已知，分别联合重排三年采购（所有情景均严格满足年度与总预算约束，求解相对间隙均 ≤ {summary['求解间隙%'].max():.4f}%）。单价扰动对各年统一生效，技术系数连乘，补贴维持 30% 仍受单台 {subcaps:.0f} 万元上限，任务量按站点同比例缩放。“单价+15%且任务+20%”检验价格与需求双高压下的预算承载力。</p>
-{table(summary.loc[[base.name, *scenario_names], view])}
-{chart}
-<p>单价下浮 15% 与上浮 15% 的支出变动分别为 {summary.at['单价−15%','较基准支出变化']:+.2f} 万元和 {summary.at['单价+15%','较基准支出变化']:+.2f} 万元，呈明显非对称性：一方面高价机型补贴受 25 万元封顶限制，另一方面在“单价+15%”下 2027 年净支出逼近 3,400 万元上限（{annual[(annual['情景']=='单价+15%')&(annual['年度']==2027)]['设备净支出'].iloc[0]:,.2f} 万），促使模型调整高负载/低价机型组合（总台数增至 {summary.at['单价+15%','期末台数']} 台）。</p>
-<p>取消技术降价后（“无技术降价”），由于 2028–2029 年失去了 12%–20% 的购置降价红利而补贴依然退坡，模型将全部远期采购提前至近期完成（逐年新增变为 {summary.at['无技术降价','逐年新增']} 台），三年财政支出上升 {summary.at['无技术降价','较基准支出变化']:+.2f} 万元；反之若“补贴维持30%”不退坡，则三年支出节省 {-summary.at['补贴维持30%','较基准支出变化']:.2f} 万元；两者同时冻结时三年支出变动 {summary.at['价格补贴均冻结','较基准支出变化']:+.2f} 万元。以主力 R014 为例，基准下三年补贴后净价为 {net[0, r014]:.2f}、{net[1, r014]:.2f}、{net[2, r014]:.2f} 万元。</p>
-<p>需求波动 ±20% 时，由于多数站点的最小部署台数受同站组合负载与产能共同约束，“任务量−20%”总台数为 {summary.at['任务量−20%','期末台数']} 台（三年支出 {summary.at['任务量−20%','较基准支出变化']:+.2f} 万），“任务量+20%”总台数为 {summary.at['任务量+20%','期末台数']} 台（三年支出 {summary.at['任务量+20%','较基准支出变化']:+.2f} 万）；而在“单价+15%且任务+20%”联合高压下仍可在 12,000 万总额与年度限额内实现 100% 期末覆盖（三年支出 {summary.at['单价+15%且任务+20%','三年支出']:,.2f} 万）。</p>
-<h2>2029 年预测变动后的处理</h2>
-<p>锁定基准方案的 2027、2028 年实际采购批次（共 {int(baseline.loc[2028,'在役台数'])} 台），若 2029 年各站任务量意外降至 80% 或升至 120%，仅重算 2029 年新增批次，并与“按原清单照常购买”对照。</p>
-{table(summary.loc[branch_names, view].join(fixed['照原清单覆盖率%']))}
-<p>需求下降 20% 时，2029 年新增调整为 {change_sites('2029任务−20%', 2029)}；需求上升 20% 时，原清单仅能覆盖 {fixed.at['2029任务+20%','照原清单覆盖率%']:.2f}%，通过远期滚动加购调整为 {change_sites('2029任务+20%', 2029)}（远期新增 {int(annual[(annual['情景']=='2029任务+20%')&(annual['年度']==2029)]['新增台数'].iloc[0])} 台），可将期末覆盖率拉回 100.00%。</p>
-<h2>与第三问一次购齐及 5 年寿命对照</h2>
-{table(procurement_compare)}
-<p>与“2027 年初一次性购齐全部 36 站”相比，全达标一次购齐需 {im_summary['期末台数']} 台、设备净支出 {im_y1_net:,.2f} 万元（超 3,400 万元年度净采购上限）、首年支出 {im_y1_spend:,.2f} 万元（超 4,000 万元年度总额），在现行年度财政制度下不可行；分阶段滚动采购不仅全部满足年度预算红线，还可利用 2028–2029 技术降价红利使三年财政支出减少 {saved:,.2f} 万元、六年寿命成本现值降低 {saved_lcc:,.2f} 万元。</p>
-<h3>设计寿命敏感性对照（5 年 vs 6 年）</h3>
-{table(life_compare)}
-<h2>政策建议</h2>
-<ol>
-<li><b>坚持分阶段滚动投运，守住年度净采购与总支出红线。</b>一次性购齐全部 36 站需首年设备净支出 {im_y1_net:,.1f} 万元、年度支出 {im_y1_spend:,.1f} 万元，均突破财政上限；采用“2027 启动 ({int(baseline.loc[2027,'新增台数'])} 台、覆盖 {baseline.loc[2027,'覆盖率%']:.1f}%) → 2028 全场景达标 (+{int(baseline.loc[2028,'新增台数'])} 台、{baseline.loc[2028,'覆盖率%']:.1f}%) → 2029 完善全覆盖 (+{int(baseline.loc[2029,'新增台数'])} 台、100%)”既合规又可节省寿命成本 {saved_lcc:,.1f} 万元。</li>
-<li><b>把“2028 年技术降价窗口”纳入分批签约节奏。</b>若技术迭代降价未能如期兑现（降价系数维持 1.0），全部 {summary.at['无技术降价','期末台数']} 台将被迫前移至 2027–2028 年采购（{summary.at['无技术降价','逐年新增']}），多耗财政支出 {summary.at['无技术降价','较基准支出变化']:.1f} 万元；建议在 2028 年批次中锁定与市场降价挂钩的阶梯框架价。</li>
-<li><b>建立 2029 年远期批次的柔性增补条款。</b>若 2029 年终端任务量超预期增长 20%，按基准原清单覆盖率将跌至 {fixed.at['2029任务+20%','照原清单覆盖率%']:.2f}%，通过在 2029 年灵活补单（合计新增 {int(annual[(annual['情景']=='2029任务+20%')&(annual['年度']==2029)]['新增台数'].iloc[0])} 台、追加三年支出 {summary.at['2029任务+20%','较基准支出变化']:.1f} 万元）即可恢复 100% 覆盖。</li>
-<li><b>单价上涨与高负荷组合下注意结构调优与补贴上限效应。</b>单价上浮 15% 时高价车型触及 25 万元补贴封顶，财政支出将激增 {summary.at['单价+15%','较基准支出变化']:.1f} 万元；需提前建立多厂商比价池，防止单价波动挤压 2027 年净购置额度。</li>
-<li><b>同步落实换电与充电桩前置配套，避免“有车无电”降效。</b>基准方案期末需在役配套 {int(baseline.loc[2029,'累计充电桩'])} 个充电桩及 {int(baseline.loc[2029,'需增配换电台数'])} 台次长时班次换电包，且 2029 年年度运维费已增至 {baseline.loc[2029,'运维']:.2f} 万元（较首年增长 {100*(baseline.loc[2029,'运维']/baseline.loc[2027,'运维']-1):.1f}%），预算编制须单列全周期运维专项。</li>
-<li><b>以可核验的高危交付与组合负载验收为准绳。</b>在 R4/R5 高危场景实现 100% 全年优先覆盖的基础上，现场验收须逐台核验 R5 防爆及 R4 涉可燃气体认证，并在同站多机协作站明确组合负载的分批调度规程。</li>
-<li><b>基于实际替岗核算动态评估财政绩效。</b>三年人工替代收益现值上界为 {summary.at[base.name,'三年人工替代额现值上界']:,.2f} 万元，实际绩效考核应以站点岗位撤减或转岗实绩为准，对高替代价值但前两年未覆盖站点在 2028 年批次优先补齐。</li>
-</ol>
-<h2>复算口径</h2>
-<p>以站点、型号、采购年为索引设置新增整数变量，每站至多部署单一型号（与第三问一致），在役量为历年新增累计，不提前报废或跨站调拨。站点一旦投放，同站在役机器人的总额定负载须满足 ΣⱼLⱼxᵢⱼ≥Lᵢmin；交付量取站点需求与有效产能的较小值。目标函数最小化三批设备的六年财政寿命成本现值；约束要求各年 R4/R5 高危覆盖达物理上界，2027 年全市 ≥65% 且各场景 ≥50%，2028 年七类场景均 ≥min(85%, ρₖmax)，2029 年达 100% 全覆盖。第 t 年净价＝报价×价格扰动×技术系数−min(补贴率×报价, 25)；运维年增 3%，质保内减免 50%，残值率 10%，折现率 5%。任一年度设备净购置不超额度的 85%，首年运维不超 900 万元，三年总财政支出不超 12,000 万元。所有 11 个情景的求解相对间隙均不超过 {summary['求解间隙%'].max():.4f}%。</p>
-<p><small>数据来自赛题最新版 Excel 的产品库、站点需求、适配矩阵、危险约束及政策参数。使用 OpenAI Codex（GPT-6 系列）与 Antigravity（Gemini）辅助数据复算（2026-11-27—2026-11-28，具体版本发布日期未提供）。分析假设、逐站结果和程序一并提供。</small></p></main></html>"""
-(out / "问题四分析.html").write_text(html, encoding="utf-8")
+print(baseline.to_string(), summary.to_string(), procurement_compare.to_string(), life_compare.to_string(), fixed.loc[["2029任务−20%", base.name, "2029任务+20%"]].to_string(), sep="\n\n")

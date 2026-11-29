@@ -1,9 +1,8 @@
 # 本程序及代码是在AI工具辅助下完成的。
-# AI工具名称:OpenAI Codex / Antigravity,版本/型号:GPT-6系列 / Gemini,开发机构/公司:OpenAI / Google,版本发布日期:未公开（使用日期:2026-11-27—2026-11-28）
+# AI工具名称:OpenAI Codex / Antigravity,版本/型号:Codex / Gemini（云端版本未公开）,开发机构/公司:OpenAI / Google,版本发布日期:未公开（使用日期:2026-11-27—2026-11-29）
+# 说明：数学模型、约束定义与参数口径由参赛队独立设计与核验，AI 工具仅用于代码调试、断言检查与绘图辅助。
 """用法：python 复算.py [附件.xlsx]。依赖 numpy、pandas、openpyxl、scipy、matplotlib。"""
-import base64
 from collections import Counter
-import io
 from pathlib import Path
 import sys
 
@@ -617,7 +616,7 @@ pareto_report = pareto_report[
     ["覆盖", "覆盖率%", "替代人力", "高危覆盖", "寿命成本", "场景差异(pp)", "基尼系数", "最低场景覆盖率(%)", "理想距离"]
 ]
 
-# 绘图（4 张图内嵌 HTML，并同步导出 300 dpi PNG）
+# 绘图：导出 4 张 300 dpi 独立 PNG 至 论文/图片/
 FIG_DIR = OUT.parent / "论文" / "图片"
 for font in ["Hiragino Sans GB", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "SimHei"]:
     if font in {f.name for f in font_manager.fontManager.ttflist}:
@@ -626,15 +625,10 @@ for font in ["Hiragino Sans GB", "PingFang SC", "Microsoft YaHei", "Noto Sans CJ
 plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "axes.unicode_minus": False, "font.size": 11})
 
 
-def embed(fig, alt, filename=None):
-    buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=160, bbox_inches="tight", facecolor="white")
-    if filename:
-        FIG_DIR.mkdir(parents=True, exist_ok=True)
-        fig.savefig(FIG_DIR / filename, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+def save_fig(fig, filename):
+    FIG_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIG_DIR / filename, format="png", dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
-    data = base64.b64encode(buf.getvalue()).decode()
-    return f'<img alt="{alt}" src="data:image/png;base64,{data}">'
 
 
 # 图 1：Pareto 前沿权衡图（寿命成本 vs 全市覆盖率）
@@ -665,7 +659,7 @@ for label, row_s, col_c, mk, ofs in rep_styles:
 ax.set(xlabel="六年全周期寿命成本现值（万元）", ylabel="全市任务覆盖率（%）", ylim=(-3, 98))
 ax.grid(alpha=0.18)
 ax.legend(frameon=False, loc="lower right", fontsize=9)
-pareto_fig = embed(fig, "NSGA-II Pareto 前沿与三套代表方案", "图3_1_Pareto前沿与代表方案.png")
+save_fig(fig, "图3_1_Pareto前沿与代表方案.png")
 
 # 图 2：三套方案七类场景覆盖率分组柱状图
 fig, ax = plt.subplots(figsize=(9.6, 4.4), layout="constrained")
@@ -684,7 +678,7 @@ ax.set_xticklabels(scenes)
 ax.set(ylabel="任务覆盖率（%）", ylim=(0, 114))
 ax.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, 1.11), fontsize=9)
 ax.grid(axis="y", alpha=0.18)
-scene_fig = embed(fig, "三套代表方案的七类场景覆盖率对比", "图3_2_三套方案七类场景覆盖率.png")
+save_fig(fig, "图3_2_三套方案七类场景覆盖率.png")
 
 # 图 3：NSGA-II 迭代收敛曲线
 fig, ax1 = plt.subplots(figsize=(8.6, 4.0), layout="constrained")
@@ -696,7 +690,7 @@ ax2.spines["top"].set_visible(False)
 l2, = ax2.plot(history["代数"], history["前沿解数"], color="#b65f34", linestyle="--", linewidth=1.5, label="非支配解数量")
 ax2.set_ylabel("非支配解数量（个）")
 ax1.legend([l1, l2], [l1.get_label(), l2.get_label()], frameon=False, loc="lower right", fontsize=9)
-conv_fig = embed(fig, "NSGA-II 迭代收敛曲线", "图3_3_NSGA2迭代收敛曲线.png")
+save_fig(fig, "图3_3_NSGA2迭代收敛曲线.png")
 
 # 图 4：H 市 36 站点空间部署示意图（推荐折中型）
 scene_palette = {
@@ -725,7 +719,6 @@ for sc_name, sc_color in scene_palette.items():
             s=62, facecolors="none", edgecolors=sc_color, linewidths=1.4, linestyle="--", zorder=2,
         )
     ax.scatter([], [], s=68, color=sc_color, edgecolors="#1c2f33", linewidths=0.6, label=sc_name)
-# 高亮 R4/R5 高危站（外圈红色星标）与暂缓站点标注
 hi_idx = s.index[risk_mask]
 ax.scatter(
     s.loc[hi_idx, "经度"], s.loc[hi_idx, "纬度"],
@@ -747,49 +740,7 @@ for sid_i in s.index[station_table["台数"] == 0]:
 ax.set(xlabel="经度（°E）", ylabel="纬度（°N）")
 ax.grid(alpha=0.18)
 ax.legend(frameon=False, loc="upper left", ncol=2, fontsize=8.3)
-geo_fig = embed(fig, "推荐折中方案 H 市 36 站点空间部署示意图", "图3_4_H市36站点空间部署示意图.png")
+save_fig(fig, "图3_4_H市36站点空间部署示意图.png")
 
-
-def table(frame):
-    return '<div class="scroll">' + frame.to_html(border=0, float_format=lambda v: f"{v:,.2f}") + '</div>'
-
-
-headline = [
-    "求解方法", "台数", "投放站数", "充电桩", "任务覆盖", "覆盖率%", "物理上界完成率%",
-    "场景覆盖率标准差pp", "场景覆盖率基尼系数", "最低场景覆盖率%", "可替代人力当量", "高危覆盖率%", "首年支出", "寿命成本",
-]
-html = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>问题三｜采购与站点分配</title><style>
-*{{box-sizing:border-box}}body{{max-width:1180px;margin:auto;padding:38px 28px 64px;font:16px/1.75 system-ui,sans-serif;color:#1e393e}}
-h1{{font-size:32px;line-height:1.3}}h2{{margin:35px 0 12px;border-bottom:2px solid #29717b;font-size:22px}}p{{max-width:94ch}}
-img{{max-width:100%;height:auto}}.scroll{{overflow:auto;margin:12px 0 22px}}table{{border-collapse:collapse;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}}
-td,th{{padding:5px 9px;border-bottom:1px solid #d6e2e1;text-align:right}}thead{{background:#e8f1f0}}tbody th{{text-align:left}}
-summary{{cursor:pointer;font-weight:650}}small{{color:#52656c}}code{{font-size:15px}}.note{{border-left:4px solid #a05f28;padding:4px 16px;background:#fcf6ed}}
-</style><main><h1>问题三｜机器人采购与站点分配</h1>
-<p><b>推荐折中方案。</b>购置 {int(rec['台数'])} 台、部署 {int(rec['投放站数'])} 站，预计日均完成 {rec['任务覆盖']:,.1f} 单（{rec['覆盖率%']:.2f}%），可替代人力 {rec['可替代人力当量']:.1f} 人，高危站点覆盖 {rec['高危覆盖率%']:.1f}%，七类场景覆盖率均不低于 {rec['最低场景覆盖率%']:.1f}%（基尼系数 {rec['场景覆盖率基尼系数']:.3f}）。首年财政支出 {rec['首年支出']:,.2f} 万元，六年成本现值 {rec['寿命成本']:,.2f} 万元；换电未报价费用另计。</p>
-<p class="note">预算不可行性诊断：若在 2027 年一次性按单站最低成本购齐全部 36 站 100% 任务覆盖，至少需要 {diag_100['台数']} 台，设备净支出 {diag_100['设备净支出']:,.2f} 万元（超出年度净采购上限 {net_limit:,.0f} 万元）、首年财政支出 {diag_100['首年支出']:,.2f} 万元（超出年度预算 {year_budget:,.0f} 万元）、六年寿命成本 {diag_100['寿命成本']:,.2f} 万元。因此在 2027 年单年预算内可实现的最高全市覆盖率为 {max_row['覆盖率%']:.2f}%（{max_row['任务覆盖']:,.1f} 单/日），全覆盖须依托问题四分阶段滚动完成。</p>
-<h2>代表性采购方案</h2>{table(summary[headline])}
-<p>先通过可行准入过滤（七类场景覆盖率均 ≥45%、高危覆盖率 100%、全市覆盖率 ≥60%）剔除弃守医疗/政务等基础场景的极端偏科解：<b>成本效率型</b>取准入前沿中“覆盖量/寿命成本”最高者；<b>推荐折中型</b>在场景覆盖 ≥60% 且覆盖量与均衡度均严格优于成本效率型的非支配解中，取五目标到理想点欧氏距离最小者；<b>覆盖优先型</b>由 MILP 精确求解预算内最大覆盖上界。与成本效率型相比，推荐折中型覆盖提升 {rec['覆盖率%']-cost_eff['覆盖率%']:.2f} 个百分点、可替代人力增加 {rec['可替代人力当量']-cost_eff['可替代人力当量']:.1f} 人、场景标准差下降 {cost_eff['场景覆盖率标准差pp']-rec['场景覆盖率标准差pp']:.2f} pp；同时较覆盖优先型节省首年财政支出 {max_row['首年支出']-rec['首年支出']:.2f} 万元、留出 {year_budget-rec['首年支出']:.2f} 万元预算裕度。</p>
-{pareto_fig}
-<h2>买哪些型号，放在哪些站点</h2>{table(mix_table.astype(int))}
-<p>各场景覆盖率按站点实际完成单量汇总。物理上界由本站台数上限、合格机型和班次共同决定；有效考核线取 85% 与物理上界的较小者。</p>{table(scene_table)}
-{scene_fig}
-<h3>推荐方案厂商集中度与型号结构</h3>{table(vendor_conc)}
-<p>推荐方案共涉及 {len(vendor_conc)} 家厂商，集中度最高厂商占比 {vendor_conc['台数占比%'].max():.1f}%；实际招标时可对其交货周期与备品备件保障条款作重点约束。</p>
-{geo_fig}
-<details open><summary>推荐方案 · 全部 36 个站点</summary>{table(station_table[['场景','名称','风险','班数','需求','产品及数量','台数','桩数','覆盖','缺口','首年支出']])}</details>
-<h3>推荐方案换电清单</h3>{table(swap_list)}
-<p>按附件字段字典，双班站需配备换电或快充；当单台续航严格短于本站服务时长的一半时，标记为需增配换电。跨午夜按实际时长计算。推荐方案共有 {len(swap_list)} 站、{swap_count} 台触发该条件。表中的台数是需要配套的机器人数量，电池包数量及轮换周期须由厂商按负载和充电时间核定。</p>
-<p>充电桩及站点改造已计入报价。若在已计费用之外，每台另需一次性净增配费 b 万元，推荐方案首年支出为 {rec['首年支出']:,.2f}＋{swap_count}b 万元。其他费用固定时，可用于增配的首年总额余量为 {year_budget-rec['首年支出']:.2f} 万元。</p>
-<h2>Pareto非支配解与算法收敛</h2>
-{conv_fig}
-{table(pareto_report)}
-<p>单机严格负载口径下仅 9 站可行、全市覆盖上限 16.78%；主模型按可拆分任务假设，将最低负载写为同站采购组合总额定负载约束。</p>
-<h2>资金与寿命成本（万元）</h2>{table(cash)}
-<h3>设计寿命敏感性对照（5 年 vs 6 年）</h3>{table(life_compare)}
-<p>第三问按 2027 年初一次性购置和投运估算。设备按当年补贴抵扣计净采购支出，单台补贴为 min(单价×30%, 25 万元)；配套含每个启用站 8 万元改造费及每桩 6 万元（每 3 台配 1 桩向上取整）。首年支出包括设备净采购、站点配套、质保减免后的运维和运行电费。六年成本现值按折现率 5%、运维年增 3%、质保内减免 50%、第六年末残值 10% 计算；5 年对照列同步展示寿命缩短 1 年时的现值变化。</p>
-<h2>整数模型与求解</h2>
-<p>令 xᵢⱼ 为站点 i 采购产品 j 的非负整数台数，nᵢ＝Σⱼxᵢⱼ。为与问题四保持一致并降低培训、备件和维护复杂度，每个站点采用单一型号。机型、自由度、续航、定位误差、泛化、适配、安全和 TRL 按单机准入；适配阈值按附件值乘以 50。最低负载按部署组合核验，要求 ΣⱼLⱼxᵢⱼ≥Lᵢmin；nᵢ 不超过附件给定上限。服务时段按 12 小时区分单、双班。</p>
-<p>站点有效完成量 qᵢ＝min(站点需求 dᵢ, 0.92 × 班次系数 × Σⱼ标称日产能ⱼxᵢⱼ)，富余不能跨站抵扣。改进后的五目标 NSGA-II 种群 180、迭代 220 代，并结合 MILP 锚点种子与预算修复算子，保证所有后代均严格落在预算可行域内；覆盖优先端点由 MILP 精确核验。</p>
-<p><small>来源为赛题最新版 Excel 附件 1 至 4。此页和配套程序为 AI 辅助复算材料。工具为 OpenAI Codex（GPT-6 系列）与 Antigravity（Gemini），使用日期 2026-11-27—2026-11-28，具体版本发布日期未提供。</small></p></main></html>"""
-(OUT / "问题三分析.html").write_text(html, encoding="utf-8")
+print("2027 全覆盖最小需求诊断:", diag_100)
+print(vendor_conc.to_string(), life_compare.to_string(), swap_list.to_string(), sep="\n\n")
