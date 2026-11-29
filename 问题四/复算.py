@@ -4,6 +4,7 @@
 import base64
 from dataclasses import dataclass
 import io
+import os
 from pathlib import Path
 import sys
 
@@ -360,10 +361,36 @@ cases = [
     Case("2029任务−20%", load=(1, 1, 0.8)),
     Case("2029任务+20%", load=(1, 1, 1.2)),
 ]
+case_index_env = os.environ.get("Q4_CASE_INDEX")
+combine_cached = os.environ.get("Q4_COMBINE_CACHED") == "1"
+case_cache = out.parent / ".tmp" / "q4_case_cache"
+case_cache.mkdir(parents=True, exist_ok=True)
+if case_index_env is not None and not combine_cached:
+    selected_index = int(case_index_env)
+    if selected_index < 0 or selected_index >= len(cases):
+        raise ValueError(f"Q4_CASE_INDEX 必须在 0—{len(cases)-1} 之间")
+    indexed_cases = [(selected_index, cases[selected_index])]
+else:
+    indexed_cases = list(enumerate(cases))
 outputs, detail_rows, scene_rows, ledgers, plans = [], [], [], [], {}
-for case in cases:
-    lock = plans[base.name] if case.name.startswith("2029") else None
-    a, gap = optimize(case, lock)
+for case_index, case in indexed_cases:
+    cache_file = case_cache / f"case_{case_index:02d}.npz"
+    if combine_cached:
+        if not cache_file.exists():
+            raise FileNotFoundError(f"缺少分情景缓存：{cache_file}")
+        cached = np.load(cache_file)
+        a, gap = cached["plan"], float(cached["gap"])
+    else:
+        if case.name.startswith("2029"):
+            if base.name in plans:
+                lock = plans[base.name]
+            else:
+                base_cache = np.load(case_cache / "case_00.npz")
+                lock = base_cache["plan"]
+        else:
+            lock = None
+        a, gap = optimize(case, lock)
+        np.savez_compressed(cache_file, plan=a, gap=np.array(gap))
     plans[case.name] = a
     annual, result, rows, scenes = ledger(case, a)
     result["求解间隙%"] = 100 * gap
@@ -372,6 +399,10 @@ for case in cases:
     scene_rows.extend(scenes)
     ledgers.append(annual)
     print(result, flush=True)
+
+if case_index_env is not None and not combine_cached:
+    print(f"已写入分情景缓存：{case_cache / f'case_{int(case_index_env):02d}.npz'}", flush=True)
+    raise SystemExit(0)
 
 annual = pd.concat(ledgers, ignore_index=True)
 summary = pd.DataFrame(outputs).set_index("情景")

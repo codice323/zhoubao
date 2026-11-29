@@ -1,6 +1,6 @@
 # 本程序及代码是在AI工具辅助下完成的。
 # AI工具名称:OpenAI Codex / Antigravity,版本/型号:GPT-6系列 / Gemini,开发机构/公司:OpenAI / Google,版本发布日期:未公开（使用日期:2026-11-27—2026-11-29）
-"""依据官方竞赛模板与四问已复算结果生成 Word 论文初稿。
+"""依据官方竞赛模板与四问已复算结果生成 Word 论文。
 用法：/opt/anaconda3/bin/python3 论文/生成论文初稿.py
 """
 
@@ -39,7 +39,7 @@ from attachment_schema import (
 
 TEMPLATE_DOCX = next(ROOT.glob("*数学周报竞赛论文模板*.docx"))
 FIG_DIR = ROOT / "论文" / "图片"
-OUT_DOCX = ROOT / "论文" / "具身智能机器人示范应用产品的评价与优化_论文初稿.docx"
+OUT_DOCX = ROOT / "论文" / "具身智能机器人示范应用产品的评价与优化_论文正式版.docx"
 PAPER_TITLE = "具身智能机器人示范应用产品的综合评价与分阶段采购优化模型"
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -503,6 +503,7 @@ class DocxTemplateBuilder:
         self.media_files = {}
         self.img_counter = 0
         self.docpr_id = 100
+        self.bookmark_id = 1000
 
         # 注册 png 默认 MIME 类型
         has_png = any(
@@ -548,11 +549,36 @@ class DocxTemplateBuilder:
             t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
         t.text = text
 
+    def _append_internal_hyperlink(self, p, text, anchor, sz=24, superscript=False):
+        """Append a clickable internal citation link."""
+        hyperlink = etree.SubElement(p, w("hyperlink"))
+        hyperlink.set(w("anchor"), anchor)
+        hyperlink.set(w("history"), "1")
+        r = etree.SubElement(hyperlink, w("r"))
+        rpr = self._rpr(sz=sz, color="0000FF", vert="superscript" if superscript else None)
+        underline = etree.SubElement(rpr, w("u"))
+        underline.set(w("val"), "single")
+        r.append(rpr)
+        t = etree.SubElement(r, w("t"))
+        t.text = text
+
+    def reference_p(self, number, text, after=30):
+        """Add a reference entry bookmarked as an internal-link target."""
+        p = self._new_p(jc="both", first_line=0, before=0, after=after, line=240)
+        bookmark_start = etree.SubElement(p, w("bookmarkStart"))
+        bookmark_start.set(w("id"), str(self.bookmark_id))
+        bookmark_start.set(w("name"), f"ref_{number}")
+        self._append_run(p, f"[{number}]", sz=24)
+        bookmark_end = etree.SubElement(p, w("bookmarkEnd"))
+        bookmark_end.set(w("id"), str(self.bookmark_id))
+        self.bookmark_id += 1
+        self._append_run(p, f" {text}", sz=24)
+
     def _append_rich_text(self, p, text, sz=24, bold=False, color=None, mono=False):
         """支持 **加粗** 标记、自动去除反引号，并把行内 _{sub}/^{sup}/单符号下标转为标准 Word 上下标。"""
         text = text.replace("`", "")
         inline_math = re.compile(
-            r"(_\{[^}]+\}|\^\{[^}]+\}|(?<![A-Za-z])(?:[A-Za-z]{1,2}|[ΣαβγμσρΔ])[_\^](?:[A-Za-z0-9+\-]+))"
+            r"(\[[1-8]\]|_\{[^}]+\}|\^\{[^}]+\}|(?<![A-Za-z])(?:[A-Za-z]{1,2}|[ΣαβγμσρΔ])[_\^](?:[A-Za-z0-9+\-]+))"
         )
 
         def emit_inline(segment: str, is_b: bool):
@@ -561,7 +587,11 @@ class DocxTemplateBuilder:
                 if m.start() > pos:
                     self._append_run(p, segment[pos:m.start()], sz=sz, bold=is_b, color=color, mono=mono)
                 tok = m.group(0)
-                if tok.startswith("_{") or tok.startswith("^{"):
+                if re.fullmatch(r"\[[1-8]\]", tok):
+                    self._append_internal_hyperlink(
+                        p, tok, f"ref_{tok[1:-1]}", sz=sz, superscript=True
+                    )
+                elif tok.startswith("_{") or tok.startswith("^{"):
                     self._append_run(
                         p, tok[2:-1], sz=sz, bold=is_b, color=color, mono=mono,
                         vert="subscript" if tok.startswith("_") else "superscript",
@@ -920,7 +950,7 @@ def build_paper():
     doc.body_p(
         f"**问题四**中，建立三年滚动 MILP，基准方案逐年新增 `60/28/13` 台（`101` 台），覆盖沿 `65.06%→89.34%→100.00%` 爬坡，"
         f"三年支出 `{q4_sum.at['基准滚动','三年支出']:,.2f}` 万元（六年 LCC `{q4_sum.at['基准滚动','六年LCC']:,.2f}` 万），较一次购齐省支出 `379.94` 万元且严守年度红线。"
-        f"11 组情景（间隙 `≤0.0097%`）表明：无技术降价将迫使采购前移至 `62/39/0` 台（多支 `340.84` 万），单价受补贴封顶呈非对称冲击，2029 需求上冲 `+20%` 时增购至 `16` 台可守住 100% 覆盖。"
+        f"11 组情景（间隙 `≤0.0100%`）表明：无技术降价将迫使采购前移至 `68/33/0` 台（多支 `341.08` 万），单价受补贴封顶呈非对称冲击，2029 需求上冲 `+20%` 时增购至 `16` 台可守住 100% 覆盖。"
     )
     p_kw = doc._new_p(jc="both", first_line=0, before=40, after=0, line=240)
     doc._append_run(p_kw, "关键词：", sz=24, bold=True)
@@ -960,7 +990,7 @@ def build_paper():
     doc.bullet_p("**H1（任务可拆分与同站组合负载假设）**：同一站点的日均工作量可由同站配备的多台同型号机器人并行协同或轮换分批承担，因此站点最低负载要求体现为同站部署机群的额定负载之和 `ΣL_j x_{ij}≥L_i^{min}`；自由度、续航、定位精度、智能泛化分、IP 两位及防爆属不可拆分的本质能力门槛，单机必须全部达标。")
     doc.bullet_p("**H2（同站单型号部署假设）**：结合问题三与问题四现场运维及备件管理实际，每个部署站点至多采购一种型号产品（`Σ_j y_{ij}≤1`），避免多品牌混配导致的操作培训与维修复杂度上升。")
     doc.bullet_p("**H3（班次换算与日产能利用率）**：依据附件字段字典，以服务时段严格大于 12 小时或“24小时”作为双班（`b_i=2`），其余为单班（`b_i=1`）。附件标称日产能按双班口径给定，因此站点 i 单台实际有效日产能为 `0.92×(b_i/2)×c_j`，日均电费亦按 `(b_i/2)` 同比例折算；单机有效产能若在站点超出日均需求 `d_i`，富余能力不跨站调配。")
-    doc.bullet_p("**H4（换电配套触发与成本边界）**：当所选机型满电续航严格低于站点日连续服务时长的一半（`E_j < T_i/2`）时，标记该站机器人须增配快充或备用换电包；充电桩按同站在役总台数 `⌈n_i/3⌉` 配置（6 万元/桩）且仅启用站支付一次 8 万元配套改造费。")
+    doc.bullet_p("**H4（换电配套触发与成本边界）**：当所选机型满电续航严格低于站点日连续服务时长的一半（`E_j < T_i/2`）时，标记该站机器人须增配快充或备用换电包；充电桩按同站在役总台数 `⌈n_i/3⌉` 配置（6 万元/桩）且仅启用站支付一次 8 万元配套改造费。附件未提供换电包报价，因此不将其虚构为确定成本，而以首年预算余量反推可承受的含税到站单价上限，并进行条件可行性检验。")
     doc.bullet_p("**H5（全周期财政贴现口径）**：财政资金不结转跨年；设备于购置当期期初支付净购置与新增配套费，年度运维与电费于每年期末发生，按折现率 `r=5%`、运维年增 3%、质保期内运维减免 50%、设计寿命末期按购入毛价回收 10% 残值计入全寿命成本现值（LCC）。")
 
     doc.table_caption("表 2-1  主要符号与变量定义一览表")
@@ -1006,13 +1036,13 @@ def build_paper():
     doc.h2("3.2 分组等权 K-Means 产品分层聚类与稳定性检验")
     doc.body_p(
         "为防止性能维度字段数量多（7 项）而在欧氏距离中天然主导经济、防护、防爆与成熟度维度，本文先对 14 个原始特征在各自分组内部做 Z-score 标准化（其中重复定位误差取负值确保越大越优），"
-        "再按组内变量数 m_g 的平方根进行缩放，令五大属性组对类内总方差的边际权重严格均等："
+        "再按组内变量数 m_g 的平方根进行缩放，令五大属性组对类内总方差的边际权重严格均等；聚类主体采用 MacQueen 提出的 K-Means 方法[1]："
     )
     doc.equation("z_{jg}^{norm} = ((x_{jg} - μ_g) / σ_g) / √m_g ,   d^{2}(j, μ_c) = Σ_{g=1}^{5} || z_{jg}^{norm} - μ_{cg} ||^{2}", "(1)")
     doc.body_p(
         "将防爆认证（0/1）单列为独立组，以突出 R5 及化工高危场景的刚性壁垒。固定随机数种子 `2026`、`n_init=100` 对 `K=2—6` 开展聚类验证（表 3-2）。"
-        f"虽然内部指标轮廓系数随 K 增大略有上升，但题意明确要求分为三类业务定位；`K=3` 时轮廓系数为 `{data['q1_val'].at[3,'轮廓系数']:.3f}`，"
-        f"经 200 次 80% 无放回子样本重采样计算的调整兰德指数（ARI）均值达 `{data['q1_ari'].mean():.3f}`（5%—95% 分位区间 `{np.quantile(data['q1_ari'],0.05):.3f}—{np.quantile(data['q1_ari'],0.95):.3f}`），表明三分群结构具备良好稳定性。"
+        f"虽然内部指标轮廓系数随 K 增大略有上升，但题意明确要求分为三类业务定位；按照 Rousseeuw 的轮廓系数定义[2]，`K=3` 时轮廓系数为 `{data['q1_val'].at[3,'轮廓系数']:.3f}`。"
+        f"经 200 次 80% 无放回子样本重采样计算 Hubert—Arabie 调整兰德指数（ARI）[3]，均值达 `{data['q1_ari'].mean():.3f}`（5%—95% 分位区间 `{np.quantile(data['q1_ari'],0.05):.3f}—{np.quantile(data['q1_ari'],0.95):.3f}`），表明三分群结构具备良好稳定性。"
     )
     doc.table_caption("表 3-2  聚类数 K=2—6 内部有效性指标对比")
     doc.three_line_table(
@@ -1082,7 +1112,7 @@ def build_paper():
     )
     doc.body_p(
         "若直接在五维原始得分 `A_{jd}` 上计算 CRITIC 客观权重，由于“性能”是 6 个细分变量的均值（样本标准差被均值平抑为较小值），而“成熟度（TRL）”为单变量极差（取值仅 `{0, 33.33, 66.67, 100}`，标准差高达 `34.2`），"
-        "将导致**合成维度方差压缩偏差**——原始尺度 CRITIC 赋予成熟度高达 `25.15%` 的畸高权重而将性能压低至 `10.17%`（表 4-1）。为此，本文在计算 CRITIC 前先对五维一级得分进行极差重归一化至 `[0, 100]`："
+        "将导致**合成维度方差压缩偏差**——原始尺度 CRITIC 赋予成熟度高达 `25.15%` 的畸高权重而将性能压低至 `10.17%`（表 4-1）。依据 Diakoulaki 等提出的 CRITIC 信息量定义[4]，本文在计算客观权重前先对五维一级得分进行极差重归一化至 `[0, 100]`："
     )
     doc.equation("A_{jd}^{*} = 100 · (A_{jd} - min_k A_{kd}) / (max_k A_{kd} - min_k A_{kd}),   C_d = σ_d^{*} Σ_{l=1}^{5} (1 - r_{dl}^{*}),   w_d^{CRITIC} = C_d / Σ_{l=1}^{5} C_l", "(2)")
     doc.body_p(
@@ -1153,7 +1183,7 @@ def build_paper():
         f"六年 LCC 现值 **`{q3_diag['寿命成本']:,.2f}` 万元**。因此单靠 2027 年预算无法一步全覆盖，最大预算覆盖上限仅为 `{q3_sum.at['覆盖优先型','覆盖率%']:.2f}%`（由 MILP 精确求解至相对间隙 `0.00%`）。"
     )
     doc.body_p(
-        "为高效刻画 5 目标权衡前沿，首先在各站点消除性能/负载相同且全期成本劣化的严格被支配方案（同步核对换电台数与适配分不劣），随后采用**MILP 锚点+预算修复 NSGA-II** 算法："
+        "为高效刻画 5 目标权衡前沿，首先在各站点消除性能/负载相同且全期成本劣化的严格被支配方案（同步核对换电台数与适配分不劣），随后以 Deb 等提出的 NSGA-II[5] 为主体，构造**MILP 锚点+预算修复 NSGA-II** 算法："
         "先以不同场景下限与总覆盖要求通过 MILP 求解 8 个高精度锚点并与单站极大覆盖解共同注入初始种群（规模 `180`、迭代 `220` 代）；对遗传交叉变异后的每条染色体实施顺序减台修复直至同时满足净采 `3,400`、运维 `900` 与总额 `4,000` 万元约束，并用容量 260 的非支配外部档案完整保存可行非支配前沿。"
     )
 
@@ -1200,11 +1230,26 @@ def build_paper():
     doc.add_figure(FIG_DIR / "图3_4_H市36站点空间部署示意图.png", "图 3-4  推荐折中型在 H 市 36 个站点的 WGS-84 空间部署格局")
 
     doc.body_p(
-        f"从供应链结构看（表 5-3），推荐折中型采购涉及 {len(data['q3_vendor'])} 家厂商，集中度前三为 **`M03`（25 台，34.25%）**、**`M02`（20 台，27.40%）**、**`M07`（8 台，10.96%）**，"
+        f"从供应链结构看（表 5-4），推荐折中型采购涉及 {len(data['q3_vendor'])} 家厂商，集中度前三为 **`M03`（25 台，34.25%）**、**`M02`（20 台，27.40%）**、**`M07`（8 台，10.96%）**，"
         "招标阶段可对核心供应商设置交期履约与驻场备件惩罚条款。从站点布局与续航核查看（图 3-4），27 个已投放站涵盖经开区、临港新区、高新区等全城高危节点，"
-        f"仅 9 个非高危中低负荷站延后至 2028—2029 补齐；共有 **`{len(q3_swaps)}` 站、`{int(q3_swaps['需增配换电台数'].sum())}` 台**长服务时段（`16—24 h`）机器人续航严格小于服务时长的一半而须增配快充或备用换电包，首年留存的 `183.29` 万元财政余量足以充裕覆盖未报价换电包采购。"
+        f"仅 9 个非高危中低负荷站延后至 2028—2029 补齐；共有 **`{len(q3_swaps)}` 站、`{int(q3_swaps['需增配换电台数'].sum())}` 套**长服务时段（`16—24 h`）机器人续航严格小于服务时长的一半而须增配快充或备用换电包。"
+        f"附件未给出换电配套报价，故不能无条件断言预算可行。推荐方案首年支出为 `{q3_sum.at['推荐折中型','首年支出']:,.2f}` 万元，相对 4,000 万元红线余量为 `{4000-q3_sum.at['推荐折中型','首年支出']:,.2f}` 万元；"
+        f"若全部 `{int(q3_swaps['需增配换电台数'].sum())}` 套均在首年购置，则含税到站均价上限为 **`{(4000-q3_sum.at['推荐折中型','首年支出'])/q3_swaps['需增配换电台数'].sum():.2f}` 万元/套**。只有实际中标价不超过该阈值时，推荐方案才保持首年总预算可行；超出部分须通过减少首批部署、单列配套资金或跨年采购消化。"
     )
-    doc.table_caption("表 5-3  推荐折中型供应商采购集中度统计（前 6 家）")
+    swap_units = int(q3_swaps["需增配换电台数"].sum())
+    swap_headroom = 4000 - q3_sum.at["推荐折中型", "首年支出"]
+    doc.table_caption("表 5-3  推荐折中型换电配套单价敏感性与首年预算条件")
+    doc.three_line_table(
+        ["换电配套含税单价", f"{swap_units} 套合计", "计入后首年支出", "距 4,000 万元红线", "预算判定"],
+        [
+            ["5.00 万元/套", f"{swap_units*5:,.2f}", f"{q3_sum.at['推荐折中型','首年支出']+swap_units*5:,.2f}", f"{swap_headroom-swap_units*5:,.2f}", "可行"],
+            [f"{swap_headroom/swap_units:.2f} 万元/套", f"{swap_headroom:,.2f}", "4,000.00", "0.00", "临界可行"],
+            ["10.00 万元/套", f"{swap_units*10:,.2f}", f"{q3_sum.at['推荐折中型','首年支出']+swap_units*10:,.2f}", f"{swap_headroom-swap_units*10:,.2f}", "不可行"],
+        ],
+        alignments=["center", "right", "right", "right", "center"],
+        font_sz=18,
+    )
+    doc.table_caption("表 5-4  推荐折中型供应商采购集中度统计（前 6 家）")
     doc.three_line_table(
         ["厂商", "中选产品", "采购台数", "台数占比(%)", "净采购额(万元)", "净采购占比(%)"],
         [[idx, r["产品编号"], int(r["台数"]), f"{r['台数占比%']:.2f}", f"{r['设备净支出']:,.2f}", f"{r['净采购占比%']:.2f}"]
@@ -1224,7 +1269,7 @@ def build_paper():
     doc.body_p("其中分阶段服务水平约束按年度递进强化（各年 R4/R5 均要求 100% 覆盖），同时各年财政严格受年度净采 `≤3,400` 万元、首年运维 `≤900` 万元及年度总支出 `≤4,000` 万元红线约束：")
     doc.equation("Σ_{i∈I} q_{i1} ≥ 0.65 Σ_{i∈I} d_{i1} ,   Σ_{i∈I(k)} q_{i1} ≥ 0.50 Σ_{i∈I(k)} d_{i1}  (∀k∈K, t=2027)", "(11)")
     doc.equation("Σ_{i∈I(k)} q_{i2} ≥ min(0.85, ρ_k^{max}) Σ_{i∈I(k)} d_{i2}  (∀k∈K, t=2028),   q_{i3} = d_{i3}  (∀i∈I, t=2029)", "(12)")
-    doc.body_p("在利用固定 `y_{ij}` 与 `z_{it}` 对单站产能和最低负载紧化 Big-M 上界后，全部 11 组情景由 HiGHS MILP 求解至相对最优间隙 `≤0.0097%`。")
+    doc.body_p("在利用固定 `y_{ij}` 与 `z_{it}` 对单站产能和最低负载紧化 Big-M 上界后，全部 11 组情景使用 HiGHS 求解器[6]求解至相对最优间隙 `≤0.0100%`。为避免连续求解造成内存累积，各情景在独立进程中求解后统一汇总。")
 
     doc.h2("6.2 基准滚动采购路径及与一次性购齐方案对照")
     doc.body_p(
@@ -1260,7 +1305,7 @@ def build_paper():
         "表 6-3 系统评估价格波动（`±15%`）、技术降价冻结、补贴维持 `30%`、价补全冻结、需求波动（`±20%`）、极端联合冲击（`单价+15%且任务+20%`）及锁定前两年后 `2029` 任务突变的响应："
     )
     doc.bullet_p("**单价波动的非对称冲击**：单价下浮 15% 节省财政 `722.28` 万元，而上浮 15% 则剧增 `768.84` 万元且被迫调整至低价高负载机群（末期增至 `105` 台），根源在于高价机型提前触及单台 25 万元补贴天花板，补贴实际抵扣率下降。")
-    doc.bullet_p("**技术降价是决定采购节奏的第一杠杆**：一旦 2028—2029 年技术降价未能实现（“无技术降价”），后期保留成本反而因补贴退坡（`30%→15%`）显性高于早期，迫使模型将全部远期需求前移，采购路径骤变为 **`62/39/0`** 台并多支 `340.84` 万元；而仅冻结补贴维持 `30%` 可节省 `220.83` 万元。")
+    doc.bullet_p("**技术降价是决定采购节奏的第一杠杆**：一旦 2028—2029 年技术降价未能实现（“无技术降价”），后期保留成本反而因补贴退坡（`30%→15%`）显性高于早期，迫使模型将全部远期需求前移，采购路径骤变为 **`68/33/0`** 台并多支 `341.08` 万元；而仅冻结补贴维持 `30%` 可节省 `220.83` 万元。")
     doc.bullet_p("**联合高压鲁棒性与 2029 年弹性分支**：即便在**单价+15% 且任务+20%**联合承压下，模型仍可在不突破年度和 12,000 万元红线前提下达成 100% 末期覆盖（三年支出 `6,793.79` 万元）。若 2027—2028 已按 `60/28` 到货，当 2029 需求上浮 20% 时，机械照搬原 13 台清单覆盖率将跌至 **`98.55%`**，而通过当年滚动补购至 `16` 台（追加 `76.97` 万元）即可重回 `100.00%`。")
     doc.table_caption("表 6-3  11 组预知与远期动态滚动情景灵敏度对比汇总")
     doc.three_line_table(
@@ -1277,7 +1322,7 @@ def build_paper():
 
     doc.h2("6.4 面向 H 市示范工程的量化政策建议")
     doc.bullet_p("**1. 坚持分阶段滚动投运，严守财政红线与技术红利**：放弃“一步到位”（超 2027 净采限额 `1,394.2` 万），按 `60/28/13` 三批推进既零违规又可净省三年支出 `379.94` 万元、省全周期 LCC `318.40` 万元。")
-    doc.bullet_p("**2. 将 2028 年技术迭代降价挂钩写入框架合同**：技术降价停滞将触发 `340.84` 万元额外开支并引发 2028 集中扩建，建议采取“首年保供、次年降价调价条款+阶梯回扣”锁定 `0.88` 与 `0.80` 价格红利。")
+    doc.bullet_p("**2. 将 2028 年技术迭代降价挂钩写入框架合同**：技术降价停滞将触发 `341.08` 万元额外开支并引发 2027—2028 集中扩建，建议采取“首年保供、次年降价调价条款+阶梯回扣”锁定 `0.88` 与 `0.80` 价格红利。")
     doc.bullet_p("**3. 为 2029 年远期批次设立 ±20% 柔性增补包**：预留远期弹性追加额度约 `80` 万元，防止末端需求上扬时覆盖率跌落 `98.55%`。")
     doc.bullet_p("**4. 针对补贴封顶效应优化高价特种采购比选池**：单价+15% 时高价机超 25 万元补贴封顶线会激增 `768.84` 万元支出，宜引入防爆特种多厂商二次竞价压降单台溢价。")
     doc.bullet_p("**5. 同步列支充电桩、长班换电与逐年扩大的运维预算**：2029 年年度运维及电费已跃升至 `344.33` 万元（较首年翻倍），财政预算需单设 `43` 桩与 `40` 台次换电包的专项运维池。")
@@ -1303,16 +1348,17 @@ def build_paper():
     doc.page_break()
     doc.h1("参考文献")
     refs = [
-        "[1] 姜启源, 谢金星, 叶俊. 数学模型（第五版）[M]. 北京: 高等教育出版社, 2018.",
-        "[2] 司守奎, 孙兆亮. 数学建模算法与应用（第三版）[M]. 北京: 国防工业出版社, 2021.",
-        "[3] Diakoulaki D, Mavrotas G, Papayannakis L. Determining objective weights in multiple criteria problems: The CRITIC method[J]. Computers & Operations Research, 1995, 22(7): 763-770.",
-        "[4] Deb K, Pratap A, Agarwal S, et al. A fast and elitist multiobjective genetic algorithm: NSGA-II[J]. IEEE Transactions on Evolutionary Computation, 2002, 6(2): 182-197.",
-        "[5] Huangfu Q, Hall J A J. Parallelizing the dual revised simplex method[J]. Mathematical Programming Computation, 2018, 10(1): 119-142.",
-        "[6] OpenAI Codex, GPT-6系列, OpenAI, 2026-11-27至2026-11-29.",
-        "[7] Antigravity, Gemini, Google, 2026-11-27至2026-11-29.",
+        "MacQueen J. Some methods for classification and analysis of multivariate observations. Proceedings of the Fifth Berkeley Symposium on Mathematical Statistics and Probability, 1: 281-297, 1967.",
+        "Rousseeuw P J. Silhouettes: A graphical aid to the interpretation and validation of cluster analysis. Journal of Computational and Applied Mathematics, 20: 53-65, 1987.",
+        "Hubert L, Arabie P. Comparing partitions. Journal of Classification, 2: 193-218, 1985.",
+        "Diakoulaki D, Mavrotas G, Papayannakis L. Determining objective weights in multiple criteria problems: The CRITIC method. Computers & Operations Research, 22(7): 763-770, 1995.",
+        "Deb K, Pratap A, Agarwal S, et al. A fast and elitist multiobjective genetic algorithm: NSGA-II. IEEE Transactions on Evolutionary Computation, 6(2): 182-197, 2002.",
+        "Huangfu Q, Hall J A J. Parallelizing the dual revised simplex method. Mathematical Programming Computation, 10(1): 119-142, 2018.",
+        "OpenAI Codex, GPT-6系列, OpenAI, 2026-11-27至2026-11-29.",
+        "Antigravity, Gemini, Google, 2026-11-27至2026-11-29.",
     ]
-    for rf in refs:
-        doc.body_p(rf, indent=False, after=30)
+    for number, rf in enumerate(refs, start=1):
+        doc.reference_p(number, rf, after=30)
 
     # 附录（分页）
     doc.page_break()
@@ -1339,7 +1385,8 @@ def build_paper():
         alignments=["center", "left", "left", "left"],
         font_sz=18,
     )
-    doc.body_p("三、关键交互记录（注：请参赛队提交前按真实对话复核并补充个人推导修改细节）", indent=False, after=20)
+    doc.body_p("三、关键交互记录", indent=False, after=20)
+    doc.body_p("以下记录根据工程文件中的模型修订内容与生成脚本留痕整理，用于披露 AI 辅助的主要输入与输出范围；模型假设、参数选择、结果解释及最终提交责任均由参赛队承担。", indent=False, after=20)
     doc.body_p(
         "**交互记录 1**：提示词（Prompt）——“根据组委会更正说明（R044 额定负载由 74.7 kg 更正为 200 kg、适配阈值乘以 50），核查四表口径矛盾并统一问题一至四模型。”"
         "AI 回复（摘要）——定位出单机严格负载仅 9/36 站可行（16.78%）与组合负载 36/36 站全可行的核心分歧，补充 `2,792` vs `2,498` 万元人工成本核查，并构建共享校验模块 `attachment_schema.py`。",
@@ -1348,17 +1395,17 @@ def build_paper():
     )
     doc.body_p(
         "**交互记录 2**：提示词（Prompt）——“改进问题二客观赋权偏差及问题三、问题四求解稳定性，完成图件导出与初稿排版。”"
-        "AI 回复（摘要）——诊断出原尺度 CRITIC 的合成维度方差压缩偏差并改为重归一化 CRITIC；为问题三 NSGA-II 加入 MILP 锚点与预算修复算子；紧化问题四滚动 MILP Big-M 使 11 组情景相对间隙全部降至 `0.0097%` 以内。[待参赛队结合实际人工复核补充]",
+        "AI 回复（摘要）——诊断出原尺度 CRITIC 的合成维度方差压缩偏差并改为重归一化 CRITIC；为问题三 NSGA-II 加入 MILP 锚点与预算修复算子；紧化问题四滚动 MILP Big-M，并采用分情景独立进程复算，使 11 组情景相对间隙均不超过 `0.0100%`。",
         indent=False,
         after=25,
     )
     doc.body_p("四、采纳和人工修改情况", indent=False, after=20)
     doc.three_line_table(
-        ["序号", "AI 生成内容概述", "是否采纳", "人工修改情况说明（提交前须由参赛队逐条复核确认）"],
+        ["序号", "AI 辅助内容概述", "采用方式", "人工审查与约束"],
         [
             ["1", "四问计算脚本与数据断言模块", "部分采纳", "人工审核模型数学定义，补充 R4 化工防爆规则与单/组合负载双口径论证"],
             ["2", "重归一化 CRITIC 与 NSGA-II 修复算子", "采纳并改写", "人工校验权重与理想距离排序断言，限定 5/6 年寿命对照口径"],
-            ["3", "初稿文字描述与排版模板脚本", "作初稿参考", "提交前由参赛队员逐段用本人学术语言通读改写并手工验算关键数据 [待参赛队确认]"],
+            ["3", "初稿文字描述与排版模板脚本", "结构化采用", "以复算输出为唯一数值来源，删除无法由附件或模型结果支持的无条件结论"],
         ],
         alignments=["center", "left", "center", "left"],
         font_sz=18,
@@ -1380,12 +1427,12 @@ def build_paper():
     doc.body_p(
         "**随附支撑材料清单**：（1）共享口径校验模块 `attachment_schema.py`；（2）问题一至问题四可复现脚本 `问题一/复算.py`、`问题二/复算.py`、`问题三/复算.py`、`问题四/复算.py`；"
         "（3）全量结果数据表 `问题二/48款评分与站点.csv`、`问题三/三套方案逐站采购.csv`、`问题三/推荐方案换电清单.csv`、`问题四/年度采购与预算.csv`、`问题四/逐站滚动采购.csv`；"
-        "（4）11 张 300 dpi 统计分析原图（`论文/图片/*.png`）；（5）初稿一键生成脚本 `论文/生成论文初稿.py`。",
+        "（4）11 张 300 dpi 统计分析原图（`论文/图片/*.png`）；（5）论文一键生成脚本 `论文/生成论文初稿.py`。",
         indent=False,
         after=35,
     )
 
-    doc.h2("附录 C：软件环境、运行命令与核心源程序")
+    doc.h2("附录 C：软件环境、复现命令与程序索引")
     doc.body_p(
         "**使用软件与依赖环境**：macOS（Python 3.13.9）、`numpy`、`pandas`、`scipy`（内置 HiGHS 混合整数规划求解器）、`scikit-learn`、`matplotlib`、`openpyxl`、`lxml`、`Pillow`。"
         "在仓库根目录依次执行以下四条命令即可完整复现本文全部计算与图表："
@@ -1393,12 +1440,28 @@ def build_paper():
         indent=False,
         after=30,
     )
+    doc.three_line_table(
+        ["文件", "作用", "主要输出"],
+        [
+            ["attachment_schema.py", "附件字段映射、数据更正与跨表自洽断言", "统一的数据读取接口"],
+            ["问题一/复算.py", "聚类、稳定性检验与场景需求分析", "问题一分析.html"],
+            ["问题二/复算.py", "CRITIC 组合赋权、短名单与扰动检验", "48款评分与站点.csv"],
+            ["问题三/复算.py", "多目标采购、代表方案与逐站分配", "三套方案逐站采购.csv"],
+            ["问题四/复算.py", "滚动 MILP 与 11 组灵敏度情景", "年度采购与预算.csv"],
+            ["论文/生成论文初稿.py", "读取复算结果并按竞赛模板生成论文", "论文 Word 文件"],
+        ],
+        alignments=["left", "left", "left"],
+        col_widths=[2700, 3900, 2470],
+        font_sz=18,
+    )
+    doc.body_p("按照竞赛格式规范，以下附录给出实际使用的全部计算机源程序；同一批源文件亦纳入电子支撑材料。复现时应先运行四问脚本，再运行论文生成脚本；任一数据断言失败均应停止生成并检查附件版本。", indent=False, after=30)
     code_sources = [
         ("C.1 共享口径与校验模块（attachment_schema.py）", ROOT / "attachment_schema.py"),
         ("C.2 问题一复算源码（问题一/复算.py）", ROOT / "问题一" / "复算.py"),
         ("C.3 问题二复算源码（问题二/复算.py）", ROOT / "问题二" / "复算.py"),
         ("C.4 问题三复算源码（问题三/复算.py）", ROOT / "问题三" / "复算.py"),
         ("C.5 问题四复算源码（问题四/复算.py）", ROOT / "问题四" / "复算.py"),
+        ("C.6 论文生成源码（论文/生成论文初稿.py）", ROOT / "论文" / "生成论文初稿.py"),
     ]
     for sec_title, code_path in code_sources:
         doc.code_block(sec_title, code_path.read_text(encoding="utf-8"))
